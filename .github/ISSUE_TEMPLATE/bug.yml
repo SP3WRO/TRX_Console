@@ -1,0 +1,16 @@
+name: Bug or idea / Błąd albo pomysł
+description: Anything not tied to one radio model / Wszystko, co nie dotyczy konkretnego modelu
+body:
+  - type: textarea
+    id: what
+    attributes: {label: "Description / Opis"}
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes: {label: "Program version and system / Wersja programu i system"}
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: "Windows: %APPDATA%\\TRXConsole\\trxconsole.log · Linux: trxconsole log. Remove private data first / Usuń najpierw prywatne dane."
+      render: text

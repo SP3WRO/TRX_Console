@@ -22,6 +22,31 @@ You see only what your radio has. Bands, modes, buttons and sliders come from th
 - **Other programs:** `rigctld` server for WSJT-X, JTDX and Log4OM, DX Cluster with click-to-tune, voice CQ with a beacon.
 - **Languages:** English and Polish, chosen separately on each device.
 
+### Supported radios
+
+All 144 models with bands, PTT, memories and other functions: **[full table](docs/RADIOS.md)**.
+
+<details>
+<summary><b>Yaesu</b> (33)</summary>
+
+FTDX10, FT-991A, FT-991, FT-891, FTDX101D, FTDX101MP, FT-710, FTX-1, FTDX3000, FTDX1200, FT-950, FT-2000 / FT-2000D, FTDX5000, FTDX9000 (D/MP/Contest), FT-450D, FT-450, FT-817 / FT-817ND, FT-818ND, FT-857 / FT-857D, FT-897 / FT-897D, FT-847, FT-100 / FT-100D, FT-920, FT-1000MP / MARK-V / Field, FT-1000D, FT-990, FT-900, FT-890, FT-840, FT-747GX, FT-757GX / GXII, FT-767GX, FT-736R
+
+</details>
+
+<details>
+<summary><b>Icom</b> (73)</summary>
+
+IC-7300, IC-7300MK2, IC-7610, IC-7760, IC-7850 / IC-7851, IC-7800, IC-7700, IC-7600, IC-7410, IC-7200, IC-705, IC-905, IC-9700, IC-9100, IC-7100, IC-7000, IC-718, IC-78, IC-703, IC-706, IC-706MkII, IC-706MkIIG, IC-746, IC-746PRO, IC-756, IC-756PRO, IC-756PROII, IC-756PROIII, IC-775, IC-781, IC-765, IC-761, IC-751, IC-738, IC-737, IC-736, IC-735, IC-729, IC-728, IC-726, IC-725, IC-707, IC-910H, IC-970, IC-821H, IC-820H, IC-275, IC-271, IC-375, IC-475, IC-471, IC-575, IC-1275, ID-52A/E (PLUS), ID-51, ID-31, ID-5100, ID-4100, IC-2730, IC-R8600, IC-R9500, IC-R9000, IC-R8500, IC-R7100, IC-R7000, IC-R75, IC-R72, IC-R71, IC-R30, IC-R20, IC-R10, IC-R6, IC-RX7
+
+</details>
+
+<details>
+<summary><b>Kenwood</b> (38)</summary>
+
+TS-990S, TS-890S, TS-590SG, TS-590S, TS-480HX (200 W), TS-480SAT (100 W), TS-2000, TS-870S, TS-570S, TS-570D, TS-950SDX, TS-950S, TS-940S, TS-930S, TS-850S, TS-790A/E, TS-711, TS-811, TS-690S, TS-450S, TS-440S, TS-680S, TS-140S, TS-60S, TS-50S, TRC-80, R-5000, TM-D710 / D710G, TM-V71A/E, TM-D700A/E, TM-V7A/E, TH-D75A/E, TH-D74A/E, TH-D72A/E, TH-D7A/E, TH-F7E, TH-F6A, TH-G71A/E
+
+</details>
+
 ### Screenshots
 
 | | |
@@ -58,7 +83,7 @@ You can also start without a release: *Code → Download ZIP* contains the Windo
 - For 85 of the 111 Icom and Kenwood models the command set comes from [hamlib](https://github.com/Hamlib/Hamlib) tables, not from a manufacturer's command manual. If the radio rejects a command, its button disappears.
 - Remote access works in the local network only. Do not forward the ports on your router; from outside use a VPN such as WireGuard.
 
-Reports from owners of real radios are very welcome: open an [issue](../../issues) with the model and the output of the *CAT terminal* tab.
+Do you own one of these radios? [Fill in a short report](../../issues/new/choose): it is the best way to help.
 
 ---
 
@@ -79,6 +104,31 @@ Widzisz tylko to, co ma Twoje radio. Pasma, tryby, przyciski i suwaki pochodzą 
 - **Menu Yaesu:** całe menu EX w FTDX10, FT-991, FT-991A i FT-891, z kopią do pliku.
 - **Inne programy:** serwer `rigctld` dla WSJT-X, JTDX i Log4OM, DX Cluster ze strojeniem kliknięciem, VOICE CQ z beaconem.
 - **Języki:** polski i angielski, osobno na każdym urządzeniu.
+
+### Obsługiwane radiostacje
+
+Wszystkie 144 modele z pasmami, PTT, pamięciami i innymi funkcjami: **[pełna tabela](docs/RADIOS.md)**.
+
+<details>
+<summary><b>Yaesu</b> (33)</summary>
+
+FTDX10, FT-991A, FT-991, FT-891, FTDX101D, FTDX101MP, FT-710, FTX-1, FTDX3000, FTDX1200, FT-950, FT-2000 / FT-2000D, FTDX5000, FTDX9000 (D/MP/Contest), FT-450D, FT-450, FT-817 / FT-817ND, FT-818ND, FT-857 / FT-857D, FT-897 / FT-897D, FT-847, FT-100 / FT-100D, FT-920, FT-1000MP / MARK-V / Field, FT-1000D, FT-990, FT-900, FT-890, FT-840, FT-747GX, FT-757GX / GXII, FT-767GX, FT-736R
+
+</details>
+
+<details>
+<summary><b>Icom</b> (73)</summary>
+
+IC-7300, IC-7300MK2, IC-7610, IC-7760, IC-7850 / IC-7851, IC-7800, IC-7700, IC-7600, IC-7410, IC-7200, IC-705, IC-905, IC-9700, IC-9100, IC-7100, IC-7000, IC-718, IC-78, IC-703, IC-706, IC-706MkII, IC-706MkIIG, IC-746, IC-746PRO, IC-756, IC-756PRO, IC-756PROII, IC-756PROIII, IC-775, IC-781, IC-765, IC-761, IC-751, IC-738, IC-737, IC-736, IC-735, IC-729, IC-728, IC-726, IC-725, IC-707, IC-910H, IC-970, IC-821H, IC-820H, IC-275, IC-271, IC-375, IC-475, IC-471, IC-575, IC-1275, ID-52A/E (PLUS), ID-51, ID-31, ID-5100, ID-4100, IC-2730, IC-R8600, IC-R9500, IC-R9000, IC-R8500, IC-R7100, IC-R7000, IC-R75, IC-R72, IC-R71, IC-R30, IC-R20, IC-R10, IC-R6, IC-RX7
+
+</details>
+
+<details>
+<summary><b>Kenwood</b> (38)</summary>
+
+TS-990S, TS-890S, TS-590SG, TS-590S, TS-480HX (200 W), TS-480SAT (100 W), TS-2000, TS-870S, TS-570S, TS-570D, TS-950SDX, TS-950S, TS-940S, TS-930S, TS-850S, TS-790A/E, TS-711, TS-811, TS-690S, TS-450S, TS-440S, TS-680S, TS-140S, TS-60S, TS-50S, TRC-80, R-5000, TM-D710 / D710G, TM-V71A/E, TM-D700A/E, TM-V7A/E, TH-D75A/E, TH-D74A/E, TH-D72A/E, TH-D7A/E, TH-F7E, TH-F6A, TH-G71A/E
+
+</details>
 
 ### Zrzuty ekranu
 
@@ -114,7 +164,7 @@ Możesz też pobrać sam kod: *Code → Download ZIP* zawiera program na Windows
 - Dla 85 ze 111 modeli Icom i Kenwood zestaw poleceń pochodzi z tabel [hamlib](https://github.com/Hamlib/Hamlib), a nie z instrukcji poleceń producenta. Jeśli radio odrzuci polecenie, przycisk zniknie.
 - Zdalny dostęp działa tylko w sieci lokalnej. Nie przekierowuj portów na routerze; spoza domu użyj VPN, np. WireGuard.
 
-Masz takie radio? Napisz w [Issues](../../issues), jaki to model i co pokazuje zakładka *Terminal CAT*.
+Masz takie radio? [Wypełnij krótkie zgłoszenie](../../issues/new/choose): to najlepsza pomoc dla projektu.
 
 ---
 
@@ -123,6 +173,10 @@ Masz takie radio? Napisz w [Issues](../../issues), jaki to model i co pokazuje z
 - [hamlib](https://github.com/Hamlib/Hamlib) – protocol facts used to build the model profiles (no hamlib code is included) / dane o protokołach użyte w profilach modeli (bez kodu hamlib).
 - [przemienniki.net](https://przemienniki.net) – repeater list / lista przemienników.
 - [pyserial](https://github.com/pyserial/pyserial), [NumPy](https://numpy.org), [python-sounddevice](https://github.com/spatialaudio/python-sounddevice), [pywebview](https://pywebview.flowrl.com).
+
+## License / Licencja
+
+[MIT](LICENSE) © 2026 Mateusz SP3WRO. You may use, change and share the program; keep the copyright notice. / Wolno używać, zmieniać i przekazywać program dalej; zachowaj informację o autorze.
 
 Yaesu, Icom and Kenwood are trademarks of their owners. This project is not affiliated with them. / Yaesu, Icom i Kenwood to znaki towarowe ich właścicieli. Projekt nie jest z nimi powiązany.
 

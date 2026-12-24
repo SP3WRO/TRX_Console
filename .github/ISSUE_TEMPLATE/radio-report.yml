@@ -1,0 +1,33 @@
+name: Radio report / Raport o radiu
+description: How the program works with your radio / Jak program działa z Twoim radiem
+title: "[Radio] "
+body:
+  - type: input
+    id: model
+    attributes: {label: "Radio model / Model radia", placeholder: "Icom IC-7300"}
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes: {label: "Program version and system / Wersja programu i system", placeholder: "2.3.1, Windows 11"}
+    validations: {required: true}
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works / Co działa
+      options:
+        - label: Connection / Połączenie
+        - label: Frequency and mode / Częstotliwość i tryb
+        - label: Levels and buttons / Poziomy i przyciski
+        - label: PTT on and off / Włączanie i zwalnianie PTT
+        - label: Memories / Pamięci
+        - label: Audio and waterfall / Dźwięk i waterfall
+        - label: Power on/off / Włączanie i wyłączanie radia
+  - type: textarea
+    id: problem
+    attributes: {label: "What does not work / Co nie działa"}
+  - type: textarea
+    id: cat
+    attributes:
+      label: CAT terminal output / Zapis z Terminala CAT
+      description: "CAT terminal tab, tick “show all traffic” / Zakładka Terminal CAT, zaznacz „pokaż cały ruch”"
+      render: text
