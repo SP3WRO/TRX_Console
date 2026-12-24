@@ -1,6 +1,6 @@
 # TRX Console by SP3WRO
 
-**[English](#english) · [Polski](#polski)** · [Download / Pobierz](../../releases/latest)
+**[English](#english) · [Polski](#polski)** · [Download / Pobierz](../../releases)
 
 ![TRX Console with an IC-7300 profile](Screenshots/pc-ic7300-en.png)
 
@@ -47,6 +47,8 @@ The screenshots were taken with the built-in radio simulator.
 | **Android 8+** | Install `TRX-Remote-2.3.1.apk`, press **SEARCH** and enter the PIN shown by TRX Console. |
 
 No radio at hand? Choose the port `SIM` and any model to try everything on a simulator.
+
+You can also start without a release: *Code → Download ZIP* contains the Windows program, and on Linux run `git clone https://github.com/SP3WRO/TRX_Console && cd TRX_Console/linux && sudo ./install.sh`.
 
 **[Full manual in English](docs/MANUAL.en.md)** · [Changelog](CHANGELOG.md)
 
@@ -101,6 +103,8 @@ Zrzuty pochodzą z wbudowanego symulatora radia.
 | **Android 8+** | Zainstaluj `TRX-Remote-2.3.1.apk`, naciśnij **SZUKAJ** i wpisz PIN z TRX Console. |
 
 Nie masz radia pod ręką? Wybierz port `SIM` i dowolny model, a sprawdzisz wszystko na symulatorze.
+
+Możesz też pobrać sam kod: *Code → Download ZIP* zawiera program na Windows, a na Linuksie wystarczy `git clone https://github.com/SP3WRO/TRX_Console && cd TRX_Console/linux && sudo ./install.sh`.
 
 **[Pełna instrukcja po polsku](docs/INSTRUKCJA.pl.md)** · [Historia zmian](CHANGELOG.md)
 
