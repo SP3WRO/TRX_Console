@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>TRX Console by SP3WRO</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="login">
+<form id="f" class="panel">
+  <div class="brand"><span class="logo">TRX</span><span class="sub">Console</span><span class="by">by SP3WRO</span></div>
+  <label for="pw">Hasło administratora serwera</label>
+  <input type="password" id="pw" autocomplete="current-password" autofocus required>
+  <button class="primary" id="go">Zaloguj</button>
+  <p id="err" class="bad" role="alert"></p>
+  <p class="muted small"><span>Hasło ustawiono przy instalacji. Zmiana na serwerze:</span> <code>sudo trxconsole password</code></p>
+  <button type="button" class="mini lang" id="lng"></button>
+</form>
+<script src="i18n.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+$("#lng").textContent = EN ? "PL" : "EN";
+$("#lng").onclick = () => setLang(EN ? "pl" : "en");
+$("#f").onsubmit = async e => {
+  e.preventDefault(); $("#go").disabled = true; $("#err").textContent = "";
+  try {
+    const r = await fetch("/login?lang=" + LANG, {method: "POST", body: JSON.stringify({password: $("#pw").value})});
+    if (r.ok) { location.reload(); return; }
+    $("#err").textContent = await r.text();
+  } catch (x) { $("#err").textContent = EN ? "No connection to the server" : "Brak połączenia z serwerem"; }
+  $("#go").disabled = false; $("#pw").select();
+};
+</script>
+</body>
+</html>

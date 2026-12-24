@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>TRX Console by SP3WRO</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <button class="brand" id="btnAbout" title="O programie"><span class="logo">TRX</span><span class="sub">Console</span><span class="by">by SP3WRO</span></button>
+  <div class="chip" id="chipModel" title="Model, protokół i ograniczenia – kliknij">—</div>
+  <div class="chip" id="chipConn"><i class="dot"></i><span>Rozłączone</span></div>
+  <div class="chip small" id="chipRemote" title="Klienci zdalni (telefon)">📱 0</div>
+  <div class="chip small" id="chipRig" title="rigctld (WSJT-X/Log4OM)">rigctld —</div>
+  <div class="chip small" id="chipWsjtx" title="WSJT-X UDP">WSJT-X —</div>
+  <div class="chip small" id="chipCluster" title="DX Cluster">Cluster —</div>
+  <div class="spacer"></div>
+  <div class="clock"><span id="clkLocal">--:--</span><small>LOC</small><span id="clkUtc">--:--</span><small>UTC</small></div>
+  <button class="radiobtn" id="btnRadio" title="Wszystkie funkcje radia, pamięci, menu, zegar">RADIO ▸</button>
+  <button class="mini lang" id="btnLang" title="Zmień język / Change language">EN</button>
+  <button class="icon" id="btnSettings" title="Ustawienia">⚙</button>
+  <button class="icon power" id="btnPower" data-cap="power_onoff" title="Zasilanie radia">⏻</button>
+</header>
+<div id="toast"></div>
+<div id="limits" class="modal hidden">
+  <div class="mbox small">
+    <div class="mhead"><b id="limTitle">Model</b><span class="spacer"></span><button class="icon" data-close="limits">✕</button></div>
+    <div class="mbody" id="limBody"></div>
+  </div>
+</div>
+
+<div id="about" class="modal hidden">
+  <div class="mbox small">
+    <div class="mhead"><b>TRX Console by SP3WRO</b><span class="spacer"></span><button class="icon" data-close="about">✕</button></div>
+    <div class="mbody" id="aboutBody"></div>
+  </div>
+</div>
+
+<main id="main">
+  <!-- LEWA: pasma, tryby, pamięci -->
+  <section class="col left">
+    <div class="panel">
+      <h3>Pasmo</h3>
+      <div class="grid3" id="bands"></div>
+      <div class="row gap" data-cap="band_updown"><button id="bandDown">◀ BAND</button><button id="bandUp">BAND ▶</button></div>
+    </div>
+    <div class="panel">
+      <h3>Tryb</h3>
+      <div class="grid3" id="modes"></div>
+    </div>
+    <div class="panel">
+      <h3>Pamięci <small>klik = wywołaj</small></h3>
+      <div class="grid3" id="mems"></div>
+      <div class="row"><button id="memStore" class="wide">STORE → wybierz M1–M6</button></div>
+    </div>
+    <div class="panel" data-cap="fm_panel">
+      <h3>FM / przemiennik <small data-cap="mem_ch">kanał radia: <b id="memCh">—</b></small></h3>
+      <div class="fmrow">
+        <label data-cap="rpt">SHIFT<select id="fmShift"><option value="0">SIMP</option><option value="1">+</option><option value="2">−</option></select></label>
+        <label data-cap="tone">TON<select id="fmCt"></select></label>
+        <label data-cap="tone">CTCSS<select id="fmCn"></select></label>
+      </div>
+      <div class="row gap" data-cap="mem_ch"><button id="vmBtn" class="wide">V/M</button><button id="chDn">CH ▼</button><button id="chUp">CH ▲</button></div>
+    </div>
+  </section>
+
+  <!-- ŚRODEK: ekran w stylu radia -->
+  <section class="col center">
+   <div class="bezel">
+    <div class="screen">
+      <div class="ind" id="ind">
+        <span data-ind="mode_a" class="box mode">---</span>
+        <span data-ind="agc" data-cap="agc" class="box">AGC</span><span data-ind="ipo" data-cap="ipo" class="box">IPO</span><span data-ind="att" data-cap="att" class="box">ATT</span>
+        <span data-ind="nb" data-cap="nb" class="box">NB</span><span data-ind="nr" data-cap="nr" class="box">DNR</span><span data-ind="dnf" data-cap="dnf" class="box">DNF</span>
+        <span data-ind="notch" data-cap="notch" class="box">NOTCH</span><span data-ind="contour" data-cap="contour" class="box">CONT</span><span data-ind="proc" data-cap="proc" class="box">PROC</span>
+        <span data-ind="rpt_shift" data-cap="rpt" class="box">RPT</span><span data-ind="tone_mode" data-cap="tone" class="box">TONE</span><span data-ind="vfo_mem" class="box">VFO</span>
+        <span data-ind="vox" data-cap="vox" class="box">VOX</span><span data-ind="lock" data-cap="lock" class="box">LOCK</span><span data-ind="atu" data-cap="atu" class="box">TUNER</span>
+        <span class="spacer"></span><span class="box rxtx" id="rxtxA">RX</span>
+      </div>
+      <div class="toprow">
+        <div class="meters">
+          <div class="meter" id="meterS">
+            <div class="mscale" id="sScale"></div>
+            <div class="mbar"><div class="mfill" id="sFill"></div><div class="mpeak" id="sPeak"></div></div>
+            <div class="mrow"><span class="mlabel">S</span><span class="mval" id="sVal">--</span></div>
+          </div>
+          <div class="meter" id="meterTx" data-cap="meter_tx">
+            <div class="mscale" id="txScale"></div>
+            <div class="mbar"><div class="mfill tx" id="txFill"></div></div>
+            <div class="mrow"><span class="mlabel"><select id="txMeterSel"><option>PO</option><option>SWR</option><option>ALC</option><option>COMP</option><option>IDD</option></select></span><span class="mval" id="txVal">--</span>
+              <span class="spacer"></span><span class="vdd"><span data-cap="meter_vdd">VDD <b id="vddVal">--</b>V</span> &nbsp; SWR <b id="swrVal">--</b> &nbsp; PO <b id="poVal">--</b>W</span></span></div>
+          </div>
+        </div>
+        <div class="vfob" data-cap="vfo_b">
+          <div class="vlab"><span class="tag">VFO-B</span><span class="rxtx" id="rxtxB"></span><button class="stname small" id="nameB" title="Nazwa stacji na tej częstotliwości – kliknij, aby wpisać własną"></button></div>
+          <div class="freq small" id="freqB" data-vfo="B" tabindex="0"></div>
+          <input class="freqedit small" id="freqEditB" spellcheck="false">
+          <div class="clarline" data-cap="clar"><span class="tag" id="clarTag">CLAR</span><span class="clar" id="clarVal">+0.00</span></div>
+        </div>
+      </div>
+      <div class="vfoa">
+        <div class="vlab"><span class="tag a">VFO-A</span><span class="vmode" id="modeA">---</span><span class="vband" id="bandA"></span><button class="stname" id="nameA" title="Nazwa stacji na tej częstotliwości – kliknij, aby wpisać własną"></button></div>
+        <div class="freq" id="freqA" data-vfo="A" tabindex="0"></div>
+        <input class="freqedit" id="freqEditA" spellcheck="false" placeholder="np. 7.074 lub 14250">
+      </div>
+      <div class="scope">
+        <div class="shead">
+          <span class="tag" id="scopeTag">AF-FFT</span><button class="mini" id="btnScope" data-cap="rf_scope" title="Widmo pasma wysyłane przez radio">RF</button><select id="rfSpan" class="na" data-sel="rf_span" title="Szerokość widma"></select><span class="muted" id="scopeRange">0–4 kHz</span><span class="spacer"></span>
+          <span class="lab">LEVEL</span><input type="range" id="wfGain" min="0" max="100" value="55">
+          <span class="lab">COLOR</span><select id="wfPal"><option value="yaesu">TYPE 1</option><option value="yaesu2">TYPE 2</option><option value="turbo">TURBO</option><option value="amber">AMBER</option><option value="mono">MONO</option></select>
+        </div>
+        <canvas id="fft"></canvas>
+        <canvas id="wf"></canvas>
+        <div class="fscale" id="fscale"></div>
+      </div>
+    </div>
+    <div class="softkeys">
+      <button data-act="swap" data-cap="swap">A▸◂B</button><button data-act="a_to_b" data-cap="a_to_b">A▸B</button><button class="t" data-tog="split" data-cap="split">SPLIT</button>
+      <button class="t" data-tog="rit" data-cap="rit">RIT</button><button class="t" data-tog="xit" data-cap="xit">XIT</button>
+      <button data-clar="-10" data-cap="clar">CLAR −</button><button data-clar="10" data-cap="clar">CLAR +</button><button data-act="clar_clear" data-cap="clar">CLEAR</button>
+      <button class="t" data-tog="txw" data-cap="txw">TXW</button><button data-act="zin" data-cap="zin">ZIN</button>
+      <button data-act="qmb_recall" id="qmb" data-cap="qmb" title="klik: wywołaj, przytrzymaj: zapisz">QMB</button>
+      <button class="t" data-tog="fine" data-cap="fine">FINE</button>
+      <label class="step">STEP <select id="stepSel"><option value="10">10 Hz</option><option value="100">100 Hz</option><option value="500">500 Hz</option><option value="1000" selected>1 kHz</option><option value="5000">5 kHz</option><option value="10000">10 kHz</option><option value="100000">100 kHz</option></select></label>
+    </div>
+    <div class="softkeys audio">
+      <button class="t" id="btnAudio" title="Start/stop audio z radia">AUDIO</button>
+      <button class="t" id="btnMonitor" title="Odsłuch radia na PC">MONI</button>
+      <input type="range" id="monVol" min="0" max="100" value="70" title="Głośność odsłuchu">
+      <button class="t" id="btnPcMic" title="Przy PTT nadawaj mikrofonem PC przez USB">PC MIC</button>
+      <span class="spacer"></span>
+      <button class="t" data-tog="vox" data-cap="vox">VOX</button><button class="t" data-tog="lock" data-cap="lock">LOCK</button>
+    </div>
+   </div>
+  </section>
+
+  <!-- PRAWA: poziomy, DSP, TX -->
+  <section class="col right">
+    <div class="panel" data-autohide>
+      <h3>Poziomy <small>PPM = domyślna</small></h3>
+      <div class="slider" data-cap="af" data-lvl="af" data-max="255" data-def="60"><span>AF</span><input type="range" min="0" max="255"><b>--</b></div>
+      <div class="slider" data-cap="rf" data-lvl="rf" data-max="255" data-def="255"><span>RF</span><input type="range" min="0" max="255"><b>--</b></div>
+      <div class="slider" data-cap="sql" data-lvl="sql" data-max="100" data-def="0"><span>SQL</span><input type="range" min="0" max="100"><b>--</b></div>
+      <div class="slider" data-cap="mic" data-lvl="mic" data-max="100" data-def="50"><span>MIC</span><input type="range" min="0" max="100"><b>--</b></div>
+      <div class="slider" data-cap="pwr" data-lvl="pwr" data-max="100" data-def="50"><span>PWR</span><input type="range" min="5" max="100"><b>--</b></div>
+      <div class="slider" data-cap="ks" data-lvl="ks" data-max="60" data-def="20"><span>KEY</span><input type="range" min="4" max="60"><b>--</b></div>
+    </div>
+    <div class="panel" data-autohide>
+      <h3>RX DSP / filtr</h3>
+      <div class="grid3">
+        <button class="t" data-tog="nb" data-cap="nb">NB</button><button class="t" data-tog="nr" data-cap="nr">DNR</button><button class="t" data-tog="dnf" data-cap="dnf">DNF</button>
+        <button class="t" data-tog="notch" data-cap="notch">NOTCH</button><button class="t" data-tog="contour" data-cap="contour">CONTOUR</button><button class="t" data-tog="proc" data-cap="proc">PROC</button>
+      </div>
+      <div class="slider" data-cap="nr_level" data-lvl="nr_level" data-max="15" data-def="8"><span>DNR</span><input type="range" min="1" max="15"><b>--</b></div>
+      <div class="slider" data-cap="width" data-lvl="width" data-max="23" data-def="10"><span>WIDTH</span><input type="range" min="0" max="23"><b>--</b></div>
+      <div class="slider" data-cap="shift" data-lvl="shift" data-max="1200" data-def="0"><span>SHIFT</span><input type="range" min="-1200" max="1200" step="20"><b>--</b></div>
+      <div class="sel3">
+        <label data-cap="agc">AGC<select data-sel="agc"></select></label>
+        <label data-cap="ipo">PRE<select data-sel="ipo"></select></label>
+        <label data-cap="att">ATT<select data-sel="att"></select></label>
+      </div>
+    </div>
+    <div class="panel tx" id="txPanel">
+      <h3>Nadawanie</h3>
+      <div class="row gap"><button class="t" data-tog="atu" data-cap="atu">ATU</button><button id="btnTune" data-act="atu_tune" data-cap="atu_tune">TUNE</button></div>
+      <button id="ptt" class="ptt">PTT <small>(spacja)</small></button>
+      <button id="pttHold" class="t pttHold">PTT HOLD</button>
+      <p class="muted small na" id="pttNone">To radio nie włącza nadawania przez CAT. Można użyć linii RTS/DTR interfejsu: Ustawienia → Radio → PTT.</p>
+      <div class="pttinfo" id="pttInfo"></div>
+      <div class="miclev" id="micLev" title="Poziom mikrofonu wysyłanego do radia"><i></i></div>
+    </div>
+  </section>
+</main>
+
+<footer id="bottom">
+  <nav class="tabs">
+    <button data-tab="cluster" class="on">DX Cluster</button>
+    <button data-tab="voice">VOICE CQ</button>
+    <button data-tab="wsjtx">WSJT-X</button>
+    <button data-tab="term">Terminal CAT</button>
+  </nav>
+  <div class="tabpage on" id="tab-cluster">
+    <div class="row gap"><input id="spotFilter" placeholder="filtr: znak / pasmo / tekst"><label><input type="checkbox" id="spotMyBands" checked> tylko pasma radia</label>
+      <span class="spacer"></span><input id="clusterCmd" placeholder="polecenie do clustra, np. sh/dx 20"><button id="clusterSend">Wyślij</button></div>
+    <div class="spots"><table><thead><tr><th>UTC</th><th>kHz</th><th>Znak</th><th>Komentarz</th><th>Spotter</th></tr></thead><tbody id="spotBody"></tbody></table></div>
+  </div>
+  <div class="tabpage" id="tab-voice">
+    <div class="voicegrid" id="voiceGrid"></div>
+    <div class="beacon">
+      <b>Beacon CQ</b>
+      <label>pamięć <select id="bcSlot"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+      <label>przerwa <input type="number" id="bcPause" min="3" max="120" value="10"> s</label>
+      <label>przez <input type="number" id="bcMin" min="1" max="120" value="10"> min</label>
+      <button id="bcStart">▶ START</button><button id="bcStop" class="danger">■ STOP</button>
+      <span id="bcStatus" class="muted"></span>
+    </div>
+    <p class="muted small">Beacon nie słucha odpowiedzi - zatrzymaj go, gdy ktoś zawoła. Zatrzymuje się sam przy PTT, zmianie pasma/trybu i rozłączeniu radia. W komunikacie podaj swój znak.</p>
+  </div>
+  <div class="tabpage" id="tab-wsjtx">
+    <div class="row gap"><button id="ft8">FT8</button><button id="ft4">FT4</button><span id="wsjtxStatus" class="muted">WSJT-X nie wysyła statusu.</span></div>
+    <div class="howto">
+      <p><b>WSJT-X → Settings → Radio:</b> Rig <code>Hamlib NET rigctl</code>, Network Server <code id="rigAddr">127.0.0.1:4532</code>, PTT Method <code>CAT</code>, Mode <code>Data/Pkt</code>, Split <code>None</code>.</p>
+      <p><b>Audio:</b> wejście i wyjście = <code>USB AUDIO CODEC</code> radia. <b>Reporting:</b> UDP Server <code>127.0.0.1</code> port <code id="udpPort">2237</code>, zaznacz <i>Accept UDP requests</i>.</p>
+      <p><b>Log4OM / JTDX:</b> CAT przez Hamlib NET rigctl na ten sam adres – oba programy dzielą jedno połączenie z radiem.</p>
+    </div>
+  </div>
+  <div class="tabpage" id="tab-term">
+    <div class="row gap"><input id="termIn" placeholder="np. ID;  FA;  MD0;  RM5;" spellcheck="false"><span id="termHint" class="muted small"></span><button id="termSend">Wyślij</button><label><input type="checkbox" id="termAll"> pokaż cały ruch</label><button id="termClear">Wyczyść</button></div>
+    <pre id="termOut"></pre>
+  </div>
+</footer>
+
+<!-- USTAWIENIA -->
+<div id="settings" class="modal hidden">
+  <div class="mbox">
+    <div class="mhead"><h2>Ustawienia</h2><span class="spacer"></span><button class="icon" id="setClose">✕</button></div>
+    <div class="mbody">
+      <nav class="stabs">
+        <button data-st="conn" class="on">Radio</button><button data-st="audio">Audio</button><button data-st="remote">Zdalny dostęp</button>
+        <button data-st="names">Przemienniki</button><button data-st="integr">WSJT-X / rigctld</button><button data-st="clus">DX Cluster</button><button data-st="kbd">Klawiatura</button><button data-st="server" class="na" id="stServer">Serwer</button>
+      </nav>
+      <div class="spage on" id="st-conn">
+        <label>Port COM <select id="sPort"></select> <button id="sRefresh">↻</button></label>
+        <label>Model <select id="sModel"><option value="auto">Auto (odczyt ID z radia)</option></select></label>
+        <label>Prędkość <select id="sBaud"><option value="0">Auto (szuka)</option><option>4800</option><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option><option>230400</option><option>1200</option></select></label>
+        <label>Bity stopu <select id="sStop"><option>1</option><option>2</option></select></label>
+        <label id="sCivRow" class="na">Adres CI-V (hex) <input id="sCiv" maxlength="3" size="4" placeholder="fabr." spellcheck="false"> <span class="muted small">puste = adres fabryczny modelu</span></label>
+        <label id="sPttRow" class="na">PTT <select id="sPttLine"><option value="cat">poleceniem CAT</option><option value="rts">linią RTS</option><option value="dtr">linią DTR</option></select></label>
+        <label>Odpytywanie <select id="sPoll"><option value="0.1">co 0,1 s</option><option value="0.15">co 0,15 s</option><option value="0.2">co 0,2 s</option><option value="0.3">co 0,3 s</option><option value="0.5">co 0,5 s</option></select></label>
+        <label class="chk"><input type="checkbox" id="sAuto"> Łącz automatycznie przy starcie</label>
+        <label class="chk"><input type="checkbox" id="sReconn"> Łącz ponownie po utracie połączenia (do chwili kliknięcia „Rozłącz”)</label>
+        <label class="chk"><input type="checkbox" id="sSideband"> Przyciski pasm ustawiają wstęgę LSB/USB w fonii (DATA i CW zostają bez zmian)</label>
+        <label class="chk" id="sAIRow"><input type="checkbox" id="sAI"> Radio samo zgłasza zmiany z panelu (tryb AI) – szybsze odświeżanie</label>
+        <div class="row gap"><button id="sConnect" class="primary">Połącz</button><button id="sDisconnect">Rozłącz</button></div>
+        <p class="muted small na" data-hint="auto"><b>Auto</b> rozpoznaje Yaesu z CAT ASCII, Icom (CI-V) i Kenwood; szukanie trwa do kilkunastu sekund, potem program pamięta wynik. Starsze radia, które się nie przedstawiają, wybierz z listy.</p>
+        <p class="muted small na" data-hint="Icom">Radio z USB: wybierz jego port COM (przy dwóch portach – ten „A” / CI-V). W radiu: <b>CI-V Address</b> fabryczny, <b>CI-V USB Baud Rate</b> 115200 (potrzebne do widma RF), a w IC-7300 dodatkowo <b>CI-V USB Port: Unlink</b>. <b>USB SEND</b> ustaw na OFF. Starsze modele: interfejs CI-V (CT-17 lub zgodny) i prędkość jak w radiu.</p>
+        <p class="muted small na" data-hint="Kenwood">Radio z USB: port „Enhanced”/COM i prędkość taka jak w menu radia (COM albo USB port baud rate). Radia z RS-232 wymagają pełnego kabla z liniami RTS/CTS. Starsze modele potrzebują interfejsu IF-232C (4800 bd, 2 bity stopu).</p>
+        <p class="muted small" data-hint="Yaesu">Wybierz port <b>Enhanced</b> (CP2105, zwykle wyższy numer). Port <code>SIM:…</code> to symulator radia - pozwala sprawdzić program bez radia. CAT RATE w menu radia: FTDX10 domyślnie 38400, FT-991/991A i FT-891 domyślnie 4800 – „Auto” znajdzie prędkość sam.</p>
+      </div>
+      <div class="spage" id="st-audio">
+        <label>Wejście (RX z radia) <select id="sIn"></select></label>
+        <label>Wyjście (TX do radia) <select id="sOut"></select></label>
+        <label class="chk"><input type="checkbox" id="sAudioAuto"> Uruchamiaj audio po połączeniu z radiem</label>
+        <div class="row gap"><button id="sAudioStart" class="primary">Start audio</button><button id="sAudioStop">Stop</button></div>
+        <p class="muted small" id="sAudioInfo"></p>
+        <label>Wzmocnienie mikrofonu (PC i telefon) <input type="range" id="sMicGain" min="20" max="300" step="5" style="width:160px"> <b id="sMicGainV">100%</b></label>
+        <p class="muted small">Puste pole = automatycznie „USB AUDIO CODEC”.</p>
+        <div class="fwbox" id="prepBox"><b>Nadawanie dźwiękiem z PC lub telefonu</b>
+          <p class="muted small">Radio musi brać modulację z tylnego gniazda/USB zamiast z mikrofonu ręcznego. Program pokaże, co zmieni w menu, i zapamięta obecne ustawienia. Do czasu przywrócenia mikrofon ręczny może nie modulować.</p>
+          <div class="row gap"><button id="prepGo" class="primary">Przygotuj radio</button><button id="prepBack">Przywróć mikrofon ręczny</button></div>
+          <p class="muted small" id="prepInfo"></p>
+          <p class="muted small">Ręcznie: FT-991A – 106 SSB MIC SELECT = REAR i 109 SSB PORT SELECT = USB; FT-991 – 108 i 111; FT-891 – 11-05 SSB MIC SELECT = REAR; FTDX10 – SSB MOD SOURCE = REAR i REAR SELECT = USB. <b>FT-891 nie ma karty dźwiękowej w USB</b>: potrzebny jest zewnętrzny interfejs audio podłączony do gniazda DATA, a powyżej trzeba wybrać jego wejście i wyjście.</p>
+        </div>
+      </div>
+      <div class="spage" id="st-remote">
+        <label class="chk"><input type="checkbox" id="sRemote"> Włącz zdalny dostęp w sieci LAN/Wi-Fi (aplikacja TRX Remote)</label>
+        <label>Port <input type="number" id="sHttpPort" min="1024" max="65535"></label>
+        <div class="pinbox"><span>PIN dla telefonu</span><b id="sPin">------</b><button id="sPinNew">Nowy PIN</button></div>
+        <label class="chk"><input type="checkbox" id="sRemotePtt"> Pozwól nadawać z telefonu (PTT + mikrofon)</label>
+        <label>Limit nadawania <input type="number" id="sMaxTx" min="10" max="900"> s</label>
+        <p class="muted small" id="sAddrs"></p>
+        <div class="fwbox" id="fwBox"><b>Zapora Windows:</b> <span id="fwState">nie sprawdzono</span>
+          <div class="row gap"><button id="fwCheck">Sprawdź</button><button id="fwFix" class="primary">Zezwól w Zaporze Windows</button></div>
+          <p class="muted small" id="fwInfo"></p></div>
+        <p class="muted small">Tylko sieć lokalna: połączenia spoza LAN są odrzucane. Nie przekierowuj tego portu na routerze. „Zezwól w Zaporze Windows” dodaje reguły dla TCP <span class="pport">7800</span> i UDP 7399 tylko z podsieci lokalnej (działa też, gdy Windows uznał Wi-Fi za publiczną) i usuwa blokadę, jeśli kiedyś kliknięto „Anuluj” w okienku Zapory. Windows poprosi o uprawnienia administratora.</p>
+      </div>
+      <div class="spage" id="st-names">
+        <label>Twój lokator <input id="sLocator" maxlength="8" size="9" placeholder="np. JO82ER" style="text-transform:uppercase" spellcheck="false"></label>
+        <label>Pokazuj nazwy przemienników do <input type="number" id="sNameKm" min="0" max="2000"> km</label>
+        <label class="chk"><input type="checkbox" id="sRptAuto"> Odświeżaj listę z przemienniki.net co 7 dni</label>
+        <p class="muted small">Nazwa przy częstotliwości pojawia się w FM i C4FM: w trybie pamięci jest to nazwa kanału z radia, a w VFO najbliższy przemiennik z listy. Ta sama częstotliwość bywa używana w kilku miejscach kraju, dlatego bez lokatora program nie wie, który jest Twój. Kliknij nazwę, aby wpisać własną.</p>
+      </div>
+      <div class="spage" id="st-integr">
+        <label class="chk"><input type="checkbox" id="sRig"> Serwer rigctld (Hamlib NET rigctl)</label>
+        <label>Port rigctld <input type="number" id="sRigPort"></label>
+        <label class="chk"><input type="checkbox" id="sWsjtx"> Odbieraj status WSJT-X (UDP)</label>
+        <label>Port UDP <input type="number" id="sWsjtxPort"></label>
+        <p class="muted small">Zmiana portu UDP działa po ponownym uruchomieniu programu.</p>
+      </div>
+      <div class="spage" id="st-clus">
+        <label class="chk"><input type="checkbox" id="sClus"> Połącz z DX Clusterem</label>
+        <label>Host <input id="sClusHost"></label>
+        <label>Port <input type="number" id="sClusPort"></label>
+        <label>Twój znak <input id="sCall" style="text-transform:uppercase"></label>
+      </div>
+      <div class="spage" id="st-kbd">
+        <label class="chk"><input type="checkbox" id="sKbd"> PTT z klawiatury</label>
+        <label>Klawisz <button id="sKey">Space</button></label>
+        <label>Tryb <select id="sKeyMode"><option value="momentary">chwilowy (trzymaj)</option><option value="toggle">przełącznik</option></select></label>
+        <p class="muted small">Klawisz nie nadaje, gdy piszesz w polu tekstowym. Utrata fokusu okna zawsze zwalnia PTT.</p>
+      </div>
+      <div class="spage" id="st-server">
+        <h3>Hasło administratora</h3>
+        <label>Obecne hasło <input type="password" id="pwOld" autocomplete="current-password"></label>
+        <label>Nowe hasło (min. 8 znaków) <input type="password" id="pwNew" autocomplete="new-password" minlength="8"></label>
+        <div class="row gap"><button id="pwSet" class="primary">Zmień hasło</button><button id="btnLogout">Wyloguj</button></div>
+        <p class="muted small">Hasło chroni ten panel. Po zmianie wszystkie przeglądarki muszą zalogować się ponownie.</p>
+      </div>
+    </div>
+    <div class="mfoot"><span class="muted small" id="setStatus"></span><span class="spacer"></span><button id="setSave" class="primary">Zapisz</button></div>
+  </div>
+</div>
+
+<!-- OKNO RADIO: wszystkie funkcje CAT, pamięci, menu, zegar -->
+<div id="radio" class="modal hidden">
+  <div class="rbox">
+    <div class="mhead"><h2>Radio <span id="rModel"></span></h2><span class="spacer"></span><span id="rProgress" class="rprog"></span><button class="icon" id="rClose">✕</button></div>
+    <div class="rbody">
+      <nav class="stabs" id="rNav">
+        <button data-rp="func" class="on" data-cap="catalog">Wszystkie funkcje</button>
+        <button data-rp="mem" data-cap="mem_read">Pamięci radia</button>
+        <button data-rp="rpt">Przemienniki</button>
+        <button data-rp="menu" data-cap="menu">Menu radia</button>
+        <button data-rp="clock" data-cap="clock_tab">Zegar i znak</button>
+        <button data-rp="power" data-cap="power_onoff">Zasilanie</button>
+      </nav>
+      <section class="rpage on" id="rp-func">
+        <div class="rtool"><button id="fRead" class="primary">Odczytaj wszystko z radia</button><input id="fFilter" placeholder="szukaj funkcji…"><span class="muted small">Zmiana działa od razu. Polecenia, których nie ma w tym modelu, są ukryte.</span></div>
+        <div id="fBody" class="fgrid"></div>
+      </section>
+      <section class="rpage" id="rp-mem">
+        <div class="rtool">
+          <button id="mRead" class="primary">Odczytaj kanały</button><button id="mReadT" title="Wywołuje kolejno kanały z tonem, by odczytać CTCSS/DCS">Odczytaj z tonami</button>
+          <button id="mWrite" class="danger">Zapisz zmienione do radia</button>
+          <span class="sep"></span>
+          <button id="mImport">Import CSV (CHIRP)</button><button id="mExport">Eksport CSV (CHIRP)</button><button id="mExportOwn">Eksport CSV (TRX)</button>
+          <input id="mFilter" placeholder="filtr…">
+        </div>
+        <div class="rtool small" id="mOffsets"></div>
+        <div class="mtable"><table><thead><tr><th>Kanał</th><th>Nazwa</th><th>Częstotliwość [MHz]</th><th>Tryb</th><th>Przesunięcie</th><th id="mOffTh" class="na">Przes. [kHz]</th><th>Ton</th><th>CTCSS [Hz]</th><th>DCS</th><th>Stan</th><th></th></tr></thead><tbody id="mBody"></tbody></table></div>
+        <p class="muted small" id="mNote"></p>
+      </section>
+      <section class="rpage" id="rp-rpt">
+        <div class="rtool">
+          <button id="rFetch" class="primary">Pobierz z przemienniki.net</button><button id="rLoad">Wczytaj plik…</button>
+          <input id="rUrl" placeholder="adres eksportu (RXF/CHIRP/GPX/KML/JSON)" spellcheck="false">
+          <span id="rSrc" class="muted small"></span>
+        </div>
+        <div class="rtool">
+          <span id="rBands"></span>
+          <label>lokator <input id="rLoc" size="7" spellcheck="false"></label>
+          <label>do <input id="rKm" type="number" min="0" max="2000" style="width:5em"> km</label>
+          <label><input type="checkbox" id="rWork" checked> tylko czynne</label>
+          <label>emisja <select id="rMode"><option value="FM">FM</option><option value="C4FM">C4FM</option><option value="MOTOTRBO">DMR</option><option value="DSTAR">D-STAR</option><option value="M17">M17</option><option value="">wszystkie</option></select></label>
+          <input id="rQ" placeholder="znak / miejscowość"><button id="rShow">Pokaż</button>
+        </div>
+        <div class="mtable"><table><thead><tr><th><input type="checkbox" id="rAll" title="zaznacz wszystkie"></th><th>Znak</th><th>Pasmo</th><th>Wyjście [MHz]</th><th>Wejście [MHz]</th><th>Przes.</th><th>CTCSS</th><th>Emisja</th><th>QTH / lokator</th><th>km</th><th></th></tr></thead><tbody id="rBody"></tbody></table></div>
+        <div class="rtool">
+          <span data-cap="mem_write"><label>zapisz od kanału <select id="rStart"></select></label>
+          <label><input type="checkbox" id="rNarrow"> FM-N</label>
+          <button id="rSend" class="danger">Wyślij zaznaczone do radia</button></span>
+          <button id="rExport">Eksport zaznaczonych do CHIRP (CSV)</button>
+          <button id="rPreview" data-cap="mem_read">Podgląd pamięci radia ▸</button>
+          <span id="rSel" class="muted small"></span>
+        </div>
+        <p class="muted small" id="rNote"></p>
+      </section>
+      <section class="rpage" id="rp-menu">
+        <div class="rtool"><button id="xRead" class="primary">Odczytaj całe menu</button><button id="xBackup">Kopia menu do pliku</button><button id="xRestore" class="danger">Przywróć z pliku…</button><input id="xFilter" placeholder="szukaj pozycji…"><label class="small"><input type="checkbox" id="xChanged"> tylko zmienione od odczytu</label></div>
+        <div class="xwrap"><div id="xGroups" class="xgroups"></div><div class="xlist"><table><thead><tr><th>Nr</th><th>Funkcja</th><th>Wartość</th><th>CAT</th></tr></thead><tbody id="xBody"></tbody></table></div></div>
+      </section>
+      <section class="rpage" id="rp-clock">
+        <div class="cards">
+          <div class="card"><h3>Zegar radia</h3>
+            <div class="kv"><span id="cRadLab">Radio (UTC)</span><b id="cRadio">—</b></div>
+            <div class="kv"><span>PC (UTC)</span><b id="cPc">—</b></div>
+            <div class="kv" id="cTzRow"><span>Strefa w radiu</span><b id="cTz">—</b></div>
+            <div class="row gap"><button id="cRead">Odczytaj</button><button id="cSync" class="primary">Ustaw zegar radia wg PC</button></div>
+            <label class="chk small"><input type="checkbox" id="cAuto"> ustawiaj automatycznie po każdym połączeniu</label>
+            <p class="muted small" id="cNote"></p>
+          </div>
+          <div class="card"><h3>Znak stacji (MY CALL)</h3>
+            <div class="row gap"><input id="cCall" maxlength="12" style="text-transform:uppercase;width:180px"><button id="cCallSave" class="primary">Zapisz w radiu</button><button id="cCallRead">Odczytaj</button></div>
+            <p class="muted small" id="cCallNote"></p>
+          </div>
+          <div class="card"><h3>Lokalizacja</h3>
+            <div class="row gap"><span class="small">Lokator</span><input id="cLoc" maxlength="8" style="text-transform:uppercase;width:110px"><button id="cLocSave">Zapisz w programie</button></div>
+            <p class="muted small" id="cLocNote">FTDX10, FT-991/991A i FT-891 nie mają w CAT pola na współrzędne ani GPS. FT-991/991A może tylko przyjmować zewnętrzny odbiornik GPS przez gniazdo GPS/CAT (menu 028). Lokator jest więc przechowywany w TRX Console.</p>
+          </div>
+        </div>
+      </section>
+      <section class="rpage" id="rp-power">
+        <div class="cards"><div class="card"><h3>Zasilanie radia</h3>
+          <div class="row gap"><button id="pOn" class="primary">⏻ WŁĄCZ</button><button id="pOff" class="danger">WYŁĄCZ</button></div>
+          <p class="muted small" id="pNote">Włączanie wymaga połączenia USB (przez RS-232C radio nie przyjmuje polecenia PS). Program wysyła najpierw „budzenie”, po 1,2 s właściwe PS1, a po uruchomieniu radia łączy się sam. Gdy radio jest wyłączone, TRX Console czeka na nie w trybie uśpienia.</p>
+          <div class="kv"><span>Stan</span><b id="pState">—</b></div>
+        </div></div>
+      </section>
+    </div>
+  </div>
+</div>
+<input type="file" id="fileIn" hidden>
+
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+<script src="radio.js"></script>
+</body>
+</html>

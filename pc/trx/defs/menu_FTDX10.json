@@ -1,0 +1,1381 @@
+[
+{
+"key": "010101",
+"name": "AF TREBLE GAIN",
+"spec": "–10 ~ +00 ~ +10 (P4= –10 ~ –00 or +00 ~ +10)",
+"digits": 3,
+"group": "RADIO SETTING / MODE SSB"
+},
+{
+"key": "010102",
+"name": "AF MIDDLE TONE GAIN",
+"spec": "–10 ~ +00 ~ +10 (P4= –10 ~ –00 or +00 ~ +10)",
+"digits": 3,
+"group": "RADIO SETTING / MODE SSB"
+},
+{
+"key": "010103",
+"name": "AF BASS GAIN",
+"spec": "–10 ~ +00 ~ +10 (P4= –10 ~ –00 or +00 ~ +10)",
+"digits": 3,
+"group": "RADIO SETTING / MODE SSB"
+},
+{
+"key": "010104",
+"name": "AGC FAST DELAY",
+"spec": "20 ~ 4000 msec (P4= 0020 ~ 4000, 20 msec/step)",
+"digits": 4,
+"group": "RADIO SETTING / MODE SSB"
+},
+{
+"key": "010105",
+"name": "AGC MID DELAY",
+"spec": "20 ~ 4000 msec (P4= 0020 ~ 4000, 20 msec/step)",
+"digits": 4,
+"group": "RADIO SETTING / MODE SSB"
+},
+{
+"key": "010106",
+"name": "AGC SLOW DELAY",
+"spec": "20 ~ 4000 msec (P4= 0020 ~ 4000, 20 msec/step)",
+"digits": 4,
+"group": "RADIO SETTING / MODE SSB"
+},
+{
+"key": "010107",
+"name": "LCUT FREQ",
+"spec": "00: OFF 01: 100 Hz ~ 19: 1000 Hz (50 Hz steps)",
+"digits": 2,
+"group": "RADIO SETTING / MODE SSB"
+},
+{
+"key": "010108",
+"name": "LCUT SLOPE",
+"spec": "0: 6 dB/oct 1: 18 dB/oct",
+"digits": 1,
+"group": "RADIO SETTING / MODE SSB"
+},
+{
+"key": "010109",
+"name": "HCUT FREQ",
+"spec": "00: OFF 01: 700 Hz ~ 67: 4000 Hz (50 Hz steps)",
+"digits": 2,
+"group": "RADIO SETTING / MODE SSB"
+},
+{
+"key": "010110",
+"name": "HCUT SLOPE",
+"spec": "0: 6 dB/oct 1: 18 dB/oct",
+"digits": 1,
+"group": "RADIO SETTING / MODE SSB"
+},
+{
+"key": "010111",
+"name": "SSB OUT LEVEL",
+"spec": "0 ~ 100 (P4 = 000 ~ 100)",
+"digits": 3,
+"group": "RADIO SETTING / MODE SSB"
+},
+{
+"key": "010112",
+"name": "TX BPF SEL",
+"spec": "0: 50-3050 1: 100-2900 2: 200-2800 3: 300-2700 4: 400-2600",
+"digits": 1,
+"group": "RADIO SETTING / MODE SSB"
+},
+{
+"key": "010113",
+"name": "SSB MOD SOURCE",
+"spec": "0: MIC 1: REAR",
+"digits": 1,
+"group": "RADIO SETTING / MODE SSB"
+},
+{
+"key": "010114",
+"name": "REAR SELECT",
+"spec": "0: DATA 1: USB",
+"digits": 1,
+"group": "RADIO SETTING / MODE SSB"
+},
+{
+"key": "010115",
+"name": "RPORT GAIN",
+"spec": "0 ~ 100 (P4 = 000 ~ 100)",
+"digits": 3,
+"group": "RADIO SETTING / MODE SSB"
+},
+{
+"key": "010116",
+"name": "RPTT SELECT",
+"spec": "0: DAKY 1: RTS 2: DTR",
+"digits": 1,
+"group": "RADIO SETTING / MODE SSB"
+},
+{
+"key": "010201",
+"name": "AF TREBLE GAIN",
+"spec": "–10 ~ +00 ~ +10 (P4= –10 ~ –00 or +00 ~ +10)",
+"digits": 3,
+"group": "RADIO SETTING / MODE AM"
+},
+{
+"key": "010202",
+"name": "AF MIDDLE TONE GAIN",
+"spec": "–10 ~ +00 ~ +10 (P4= –10 ~ –00 or +00 ~ +10)",
+"digits": 3,
+"group": "RADIO SETTING / MODE AM"
+},
+{
+"key": "010203",
+"name": "AF BASS GAIN",
+"spec": "–10 ~ +00 ~ +10 (P4= –10 ~ –00 or +00 ~ +10)",
+"digits": 3,
+"group": "RADIO SETTING / MODE AM"
+},
+{
+"key": "010204",
+"name": "AGC FAST DELAY",
+"spec": "20 ~ 4000 msec (P4= 0020 ~ 4000, 20 msec/step)",
+"digits": 4,
+"group": "RADIO SETTING / MODE AM"
+},
+{
+"key": "010205",
+"name": "AGC MID DELAY",
+"spec": "20 ~ 4000 msec (P4= 0020 ~ 4000, 20 msec/step)",
+"digits": 4,
+"group": "RADIO SETTING / MODE AM"
+},
+{
+"key": "010206",
+"name": "AGC SLOW DELAY",
+"spec": "20 ~ 4000 msec (P4= 0020 ~ 4000, 20 msec/step)",
+"digits": 4,
+"group": "RADIO SETTING / MODE AM"
+},
+{
+"key": "010207",
+"name": "LCUT FREQ",
+"spec": "00: OFF 01: 100 Hz ~ 19: 1000 Hz (50 Hz steps)",
+"digits": 2,
+"group": "RADIO SETTING / MODE AM"
+},
+{
+"key": "010208",
+"name": "LCUT SLOPE",
+"spec": "0: 6 dB/oct 1: 18 dB/oct",
+"digits": 1,
+"group": "RADIO SETTING / MODE AM"
+},
+{
+"key": "010209",
+"name": "HCUT FREQ",
+"spec": "00: OFF 01: 700 Hz ~ 67: 4000 Hz (50 Hz steps)",
+"digits": 2,
+"group": "RADIO SETTING / MODE AM"
+},
+{
+"key": "010210",
+"name": "HCUT SLOPE",
+"spec": "0: 6 dB/oct 1: 18 dB/oct",
+"digits": 1,
+"group": "RADIO SETTING / MODE AM"
+},
+{
+"key": "010211",
+"name": "AM OUT LEVEL",
+"spec": "0 ~ 100 (P4 = 000 ~ 100)",
+"digits": 3,
+"group": "RADIO SETTING / MODE AM"
+},
+{
+"key": "010212",
+"name": "TX BPF SEL",
+"spec": "0: 50-3050 1: 100-2900 2: 200-2800 3: 300-2700 4: 400-2600",
+"digits": 1,
+"group": "RADIO SETTING / MODE AM"
+},
+{
+"key": "010213",
+"name": "AM MOD SOURCE",
+"spec": "0: MIC 1: REAR",
+"digits": 1,
+"group": "RADIO SETTING / MODE AM"
+},
+{
+"key": "010214",
+"name": "MIC GAIN",
+"spec": "MICGAIN",
+"digits": 4,
+"group": "RADIO SETTING / MODE AM"
+},
+{
+"key": "010215",
+"name": "REAR SELECT",
+"spec": "0: DATA 1: USB",
+"digits": 1,
+"group": "RADIO SETTING / MODE AM"
+},
+{
+"key": "010216",
+"name": "RPORT GAIN",
+"spec": "0 ~ 100 (P4 = 000 ~ 100)",
+"digits": 3,
+"group": "RADIO SETTING / MODE AM"
+},
+{
+"key": "010217",
+"name": "RPTT SELECT",
+"spec": "0: DAKY 1: RTS 2: DTR",
+"digits": 1,
+"group": "RADIO SETTING / MODE AM"
+},
+{
+"key": "010301",
+"name": "AF TREBLE GAIN",
+"spec": "–10 ~ +00 ~ +10 (P4= –10 ~ –00 or +00 ~ +10)",
+"digits": 3,
+"group": "RADIO SETTING / MODE FM"
+},
+{
+"key": "010302",
+"name": "AF MIDDLE TONE GAIN",
+"spec": "–10 ~ +00 ~ +10 (P4= –10 ~ –00 or +00 ~ +10)",
+"digits": 3,
+"group": "RADIO SETTING / MODE FM"
+},
+{
+"key": "010303",
+"name": "AF BASS GAIN",
+"spec": "–10 ~ +00 ~ +10 (P4= –10 ~ –00 or +00 ~ +10)",
+"digits": 3,
+"group": "RADIO SETTING / MODE FM"
+},
+{
+"key": "010304",
+"name": "AGC FAST DELAY",
+"spec": "20 ~ 4000 msec (P4= 0020 ~ 4000, 20 msec/step)",
+"digits": 4,
+"group": "RADIO SETTING / MODE FM"
+},
+{
+"key": "010305",
+"name": "AGC MID DELAY",
+"spec": "20 ~ 4000 msec (P4= 0020 ~ 4000, 20 msec/step)",
+"digits": 4,
+"group": "RADIO SETTING / MODE FM"
+},
+{
+"key": "010306",
+"name": "AGC SLOW DELAY",
+"spec": "20 ~ 4000 msec (P4= 0020 ~ 4000, 20 msec/step)",
+"digits": 4,
+"group": "RADIO SETTING / MODE FM"
+},
+{
+"key": "010307",
+"name": "LCUT FREQ",
+"spec": "00: OFF 01: 100 Hz ~ 19: 1000 Hz (50 Hz steps)",
+"digits": 2,
+"group": "RADIO SETTING / MODE FM"
+},
+{
+"key": "010308",
+"name": "LCUT SLOPE",
+"spec": "0: 6 dB/oct 1: 18 dB/oct",
+"digits": 1,
+"group": "RADIO SETTING / MODE FM"
+},
+{
+"key": "010309",
+"name": "HCUT FREQ",
+"spec": "00: OFF 01: 700 Hz ~ 67: 4000 Hz (50 Hz steps)",
+"digits": 2,
+"group": "RADIO SETTING / MODE FM"
+},
+{
+"key": "010310",
+"name": "HCUT SLOPE",
+"spec": "0: 6 dB/oct 1: 18 dB/oct",
+"digits": 1,
+"group": "RADIO SETTING / MODE FM"
+},
+{
+"key": "010311",
+"name": "FM OUT LEVEL",
+"spec": "0 ~ 100 (P4 = 000 ~ 100)",
+"digits": 3,
+"group": "RADIO SETTING / MODE FM"
+},
+{
+"key": "010312",
+"name": "FM MOD SOURCE",
+"spec": "0: MIC 1: REAR",
+"digits": 1,
+"group": "RADIO SETTING / MODE FM"
+},
+{
+"key": "010313",
+"name": "MIC GAIN",
+"spec": "MICGAIN",
+"digits": 4,
+"group": "RADIO SETTING / MODE FM"
+},
+{
+"key": "010314",
+"name": "REAR SELECT",
+"spec": "0: DATA 1: USB",
+"digits": 1,
+"group": "RADIO SETTING / MODE FM"
+},
+{
+"key": "010315",
+"name": "RPORT GAIN",
+"spec": "0 ~ 100 (P4 = 000 ~ 100)",
+"digits": 3,
+"group": "RADIO SETTING / MODE FM"
+},
+{
+"key": "010316",
+"name": "RPTT SELECT",
+"spec": "0: DAKY 1: RTS 2: DTR",
+"digits": 1,
+"group": "RADIO SETTING / MODE FM"
+},
+{
+"key": "010317",
+"name": "RPT SHIFT (28MHz)",
+"spec": "0 ~ 1000 kHz (P4 = 0000 ~ 1000, 10 kHz/step)",
+"digits": 4,
+"group": "RADIO SETTING / MODE FM"
+},
+{
+"key": "010318",
+"name": "RPT SHIFT (50MHz)",
+"spec": "0 ~ 4000 kHz (P4 = 0000 ~ 4000, 10 kHz/step)",
+"digits": 4,
+"group": "RADIO SETTING / MODE FM"
+},
+{
+"key": "010319",
+"name": "RPT",
+"spec": "0: - 1: SIMPLEX 2: +",
+"digits": 1,
+"group": "RADIO SETTING / MODE FM"
+},
+{
+"key": "010320",
+"name": "TONE FREQ",
+"spec": "TONE2",
+"digits": 2,
+"group": "RADIO SETTING / MODE FM"
+},
+{
+"key": "010321",
+"name": "ENC/DEC",
+"spec": "0: OFF 1: ENC 2: TSQ",
+"digits": 1,
+"group": "RADIO SETTING / MODE FM"
+},
+{
+"key": "010401",
+"name": "AF TREBLE GAIN",
+"spec": "–10 ~ +00 ~ +10 (P4= –10 ~ –00 or +00 ~ +10)",
+"digits": 3,
+"group": "RADIO SETTING / MODE PSK/DATA"
+},
+{
+"key": "010402",
+"name": "AF MIDDLE TONE GAIN",
+"spec": "–10 ~ +00 ~ +10 (P4= –10 ~ –00 or +00 ~ +10)",
+"digits": 3,
+"group": "RADIO SETTING / MODE PSK/DATA"
+},
+{
+"key": "010403",
+"name": "AF BASS GAIN",
+"spec": "–10 ~ +00 ~ +10 (P4= –10 ~ –00 or +00 ~ +10)",
+"digits": 3,
+"group": "RADIO SETTING / MODE PSK/DATA"
+},
+{
+"key": "010404",
+"name": "AGC FAST DELAY",
+"spec": "20 ~ 4000 msec (P4= 0020 ~ 4000, 20 msec/step)",
+"digits": 4,
+"group": "RADIO SETTING / MODE PSK/DATA"
+},
+{
+"key": "010405",
+"name": "AGC MID DELAY",
+"spec": "20 ~ 4000 msec (P4= 0020 ~ 4000, 20 msec/step)",
+"digits": 4,
+"group": "RADIO SETTING / MODE PSK/DATA"
+},
+{
+"key": "010406",
+"name": "AGC SLOW DELAY",
+"spec": "20 ~ 4000 msec (P4= 0020 ~ 4000, 20 msec/step)",
+"digits": 4,
+"group": "RADIO SETTING / MODE PSK/DATA"
+},
+{
+"key": "010407",
+"name": "PSK TONE",
+"spec": "0: 1000 Hz 1: 1500 Hz 2: 2000 Hz",
+"digits": 1,
+"group": "RADIO SETTING / MODE PSK/DATA"
+},
+{
+"key": "010408",
+"name": "DATA SHIFT (SSB)",
+"spec": "0 ~ 3000 Hz (P4 = 0000 ~ 3000, 10 Hz steps)",
+"digits": 4,
+"group": "RADIO SETTING / MODE PSK/DATA"
+},
+{
+"key": "010409",
+"name": "LCUT FREQ",
+"spec": "00: OFF 01: 100 Hz ~ 19: 1000 Hz (50 Hz steps)",
+"digits": 2,
+"group": "RADIO SETTING / MODE PSK/DATA"
+},
+{
+"key": "010410",
+"name": "LCUT SLOPE",
+"spec": "0: 6 dB/oct 1: 18 dB/oct",
+"digits": 1,
+"group": "RADIO SETTING / MODE PSK/DATA"
+},
+{
+"key": "010411",
+"name": "HCUT FREQ",
+"spec": "00: OFF 01: 700 Hz ~ 67: 4000 Hz (50 Hz steps)",
+"digits": 2,
+"group": "RADIO SETTING / MODE PSK/DATA"
+},
+{
+"key": "010412",
+"name": "HCUT SLOPE",
+"spec": "0: 6 dB/oct 1: 18 dB/oct",
+"digits": 1,
+"group": "RADIO SETTING / MODE PSK/DATA"
+},
+{
+"key": "010413",
+"name": "DATA OUT LEVEL",
+"spec": "0 ~ 100 (P4 = 000 ~ 100)",
+"digits": 3,
+"group": "RADIO SETTING / MODE PSK/DATA"
+},
+{
+"key": "010414",
+"name": "TX BPF SEL",
+"spec": "0: 50-3050 1: 100-2900 2: 200-2800 3: 300-2700 4: 400-2600",
+"digits": 1,
+"group": "RADIO SETTING / MODE PSK/DATA"
+},
+{
+"key": "010415",
+"name": "DATA MOD SOURCE",
+"spec": "0: MIC 1: REAR",
+"digits": 1,
+"group": "RADIO SETTING / MODE PSK/DATA"
+},
+{
+"key": "010416",
+"name": "REAR SELECT",
+"spec": "0: DATA 1: USB",
+"digits": 1,
+"group": "RADIO SETTING / MODE PSK/DATA"
+},
+{
+"key": "010417",
+"name": "RPORT GAIN",
+"spec": "0 ~ 100 (P4 = 000 ~ 100)",
+"digits": 3,
+"group": "RADIO SETTING / MODE PSK/DATA"
+},
+{
+"key": "010418",
+"name": "RPTT SELECT",
+"spec": "0: DAKY 1: RTS 2: DTR",
+"digits": 1,
+"group": "RADIO SETTING / MODE PSK/DATA"
+},
+{
+"key": "010501",
+"name": "AF TREBLE GAIN",
+"spec": "–10 ~ +00 ~ +10 (P4= –10 ~ –00 or +00 ~ +10)",
+"digits": 3,
+"group": "RADIO SETTING / MODE RTTY"
+},
+{
+"key": "010502",
+"name": "AF MIDDLE TONE GAIN",
+"spec": "–10 ~ +00 ~ +10 (P4= –10 ~ –00 or +00 ~ +10)",
+"digits": 3,
+"group": "RADIO SETTING / MODE RTTY"
+},
+{
+"key": "010503",
+"name": "AF BASS GAIN",
+"spec": "–10 ~ +00 ~ +10 (P4= –10 ~ –00 or +00 ~ +10)",
+"digits": 3,
+"group": "RADIO SETTING / MODE RTTY"
+},
+{
+"key": "010504",
+"name": "AGC FAST DELAY",
+"spec": "20 ~ 4000 msec (P4= 0020 ~ 4000, 20 msec/step)",
+"digits": 4,
+"group": "RADIO SETTING / MODE RTTY"
+},
+{
+"key": "010505",
+"name": "AGC MID DELAY",
+"spec": "20 ~ 4000 msec (P4= 0020 ~ 4000, 20 msec/step)",
+"digits": 4,
+"group": "RADIO SETTING / MODE RTTY"
+},
+{
+"key": "010506",
+"name": "AGC SLOW DELAY",
+"spec": "20 ~ 4000 msec (P4= 0020 ~ 4000, 20 msec/step)",
+"digits": 4,
+"group": "RADIO SETTING / MODE RTTY"
+},
+{
+"key": "010507",
+"name": "POLARITY-RX",
+"spec": "0: NOR 1: REV",
+"digits": 1,
+"group": "RADIO SETTING / MODE RTTY"
+},
+{
+"key": "010508",
+"name": "POLARITY-TX",
+"spec": "0: NOR 1: REV",
+"digits": 1,
+"group": "RADIO SETTING / MODE RTTY"
+},
+{
+"key": "010509",
+"name": "LCUT FREQ",
+"spec": "00: OFF 01: 100 Hz ~ 19: 1000 Hz (50 Hz steps)",
+"digits": 2,
+"group": "RADIO SETTING / MODE RTTY"
+},
+{
+"key": "010510",
+"name": "LCUT SLOPE",
+"spec": "0: 6 dB/oct 1: 18 dB/oct",
+"digits": 1,
+"group": "RADIO SETTING / MODE RTTY"
+},
+{
+"key": "010511",
+"name": "HCUT FREQ",
+"spec": "00: OFF 01: 700 Hz ~ 67: 4000 Hz (50 Hz steps)",
+"digits": 2,
+"group": "RADIO SETTING / MODE RTTY"
+},
+{
+"key": "010512",
+"name": "HCUT SLOPE",
+"spec": "0: 6 dB/oct 1: 18 dB/oct",
+"digits": 1,
+"group": "RADIO SETTING / MODE RTTY"
+},
+{
+"key": "010513",
+"name": "RTTY OUT LEVEL",
+"spec": "0 ~ 100 (P4 = 000 ~ 100)",
+"digits": 3,
+"group": "RADIO SETTING / MODE RTTY"
+},
+{
+"key": "010514",
+"name": "SHIFT PORT",
+"spec": "0: SHIFT 1: DTR 2: RTS",
+"digits": 1,
+"group": "RADIO SETTING / MODE RTTY"
+},
+{
+"key": "010515",
+"name": "MARK FREQUENCY",
+"spec": "1: 1275 Hz 2: 2125 Hz",
+"digits": 1,
+"group": "RADIO SETTING / MODE RTTY"
+},
+{
+"key": "010516",
+"name": "SHIFT FREQUENCY",
+"spec": "0: 170 Hz 1: 200 Hz 2: 425 Hz 3: 850 Hz",
+"digits": 1,
+"group": "RADIO SETTING / MODE RTTY"
+},
+{
+"key": "010601",
+"name": "PSK MODE",
+"spec": "0: BPSK 1: QPSK",
+"digits": 1,
+"group": "RADIO SETTING / ENC/DEC PSK"
+},
+{
+"key": "010602",
+"name": "DECODE AFC RANGE",
+"spec": "0: 8 Hz 1: 15 Hz 2: 30 Hz",
+"digits": 1,
+"group": "RADIO SETTING / ENC/DEC PSK"
+},
+{
+"key": "010603",
+"name": "QPSK POLARITY RX",
+"spec": "0: NOR 1: REV",
+"digits": 1,
+"group": "RADIO SETTING / ENC/DEC PSK"
+},
+{
+"key": "010604",
+"name": "QPSK POLARITY TX",
+"spec": "0: NOR 1: REV",
+"digits": 1,
+"group": "RADIO SETTING / ENC/DEC PSK"
+},
+{
+"key": "010605",
+"name": "PSK TX LEVEL",
+"spec": "0 ~ 100 (P4 = 000 ~ 100)",
+"digits": 3,
+"group": "RADIO SETTING / ENC/DEC PSK"
+},
+{
+"key": "010701",
+"name": "RX USOS",
+"spec": "0: DISABLE 1: ENABLE",
+"digits": 1,
+"group": "RADIO SETTING / ENC/DEC RTTY"
+},
+{
+"key": "010702",
+"name": "TX USOS",
+"spec": "0: DISABLE 1: ENABLE",
+"digits": 1,
+"group": "RADIO SETTING / ENC/DEC RTTY"
+},
+{
+"key": "010703",
+"name": "RX NEW LINE CODE",
+"spec": "0: CR or LF or CR+LF 1: CR,LF,CR+LF",
+"digits": 1,
+"group": "RADIO SETTING / ENC/DEC RTTY"
+},
+{
+"key": "010704",
+"name": "TX AUTO CR+LF",
+"spec": "0: DISABLE 1: ENABLE",
+"digits": 1,
+"group": "RADIO SETTING / ENC/DEC RTTY"
+},
+{
+"key": "010705",
+"name": "TX DIDDLE",
+"spec": "0: OFF 1: BLANK 2: LTRS",
+"digits": 1,
+"group": "RADIO SETTING / ENC/DEC RTTY"
+},
+{
+"key": "010706",
+"name": "BAUDOT CODE",
+"spec": "0: CCIT 1: US",
+"digits": 1,
+"group": "RADIO SETTING / ENC/DEC RTTY"
+},
+{
+"key": "020101",
+"name": "AF TREBLE GAIN",
+"spec": "–10 ~ +00 ~ +10 (P4= –10 ~ –00 or +00 ~ +10)",
+"digits": 3,
+"group": "CW SETTING / MODE CW"
+},
+{
+"key": "020102",
+"name": "AF MIDDLE TONE GAIN",
+"spec": "–10 ~ +00 ~ +10 (P4= –10 ~ –00 or +00 ~ +10)",
+"digits": 3,
+"group": "CW SETTING / MODE CW"
+},
+{
+"key": "020103",
+"name": "AF BASS GAIN",
+"spec": "–10 ~ +00 ~ +10 (P4= –10 ~ –00 or +00 ~ +10)",
+"digits": 3,
+"group": "CW SETTING / MODE CW"
+},
+{
+"key": "020104",
+"name": "AGC FAST DELAY",
+"spec": "20 ~ 4000 msec (P4= 0020 ~ 4000, 20 msec/step)",
+"digits": 4,
+"group": "CW SETTING / MODE CW"
+},
+{
+"key": "020105",
+"name": "AGC MID DELAY",
+"spec": "20 ~ 4000 msec (P4= 0020 ~ 4000, 20 msec/step)",
+"digits": 4,
+"group": "CW SETTING / MODE CW"
+},
+{
+"key": "020106",
+"name": "AGC SLOW DELAY",
+"spec": "20 ~ 4000 msec (P4= 0020 ~ 4000, 20 msec/step)",
+"digits": 4,
+"group": "CW SETTING / MODE CW"
+},
+{
+"key": "020107",
+"name": "LCUT FREQ",
+"spec": "00: OFF 01: 100 Hz ~ 19: 1000 Hz (50 Hz steps)",
+"digits": 2,
+"group": "CW SETTING / MODE CW"
+},
+{
+"key": "020108",
+"name": "LCUT SLOPE",
+"spec": "0: 6 dB/oct 1: 18 dB/oct",
+"digits": 1,
+"group": "CW SETTING / MODE CW"
+},
+{
+"key": "020109",
+"name": "HCUT FREQ",
+"spec": "00: OFF 01: 700 Hz ~ 67: 4000 Hz (50 Hz steps)",
+"digits": 2,
+"group": "CW SETTING / MODE CW"
+},
+{
+"key": "020110",
+"name": "HCUT SLOPE",
+"spec": "0: 6 dB/oct 1: 18 dB/oct",
+"digits": 1,
+"group": "CW SETTING / MODE CW"
+},
+{
+"key": "020111",
+"name": "CW OUT LEVEL",
+"spec": "0 ~ 100 (P4 = 000 ~ 100)",
+"digits": 3,
+"group": "CW SETTING / MODE CW"
+},
+{
+"key": "020112",
+"name": "CW AUTO MODE",
+"spec": "0: OFF 1: 50 MHz 2: ON",
+"digits": 1,
+"group": "CW SETTING / MODE CW"
+},
+{
+"key": "020113",
+"name": "CW BK-IN TYPE",
+"spec": "0: SEMI 1: FULL",
+"digits": 1,
+"group": "CW SETTING / MODE CW"
+},
+{
+"key": "020114",
+"name": "CW WAVE SHAPE",
+"spec": "0: 1 msec 1: 2 msec 2: 4 msec 3: 6 msec",
+"digits": 1,
+"group": "CW SETTING / MODE CW"
+},
+{
+"key": "020115",
+"name": "CW FREQ DISPLAY",
+"spec": "0: DIRECT FREQ 1: PITCH OFFSET",
+"digits": 1,
+"group": "CW SETTING / MODE CW"
+},
+{
+"key": "020116",
+"name": "PC KEYING",
+"spec": "0: OFF 1: DAKY 2: RTS 3: DTR",
+"digits": 1,
+"group": "CW SETTING / MODE CW"
+},
+{
+"key": "020117",
+"name": "QSK DELAY TIME",
+"spec": "0: 15 msec 1: 20 msec 2: 25 msec 3: 30 msec",
+"digits": 1,
+"group": "CW SETTING / MODE CW"
+},
+{
+"key": "020118",
+"name": "CW INDICATOR",
+"spec": "0: OFF 1: ON",
+"digits": 1,
+"group": "CW SETTING / MODE CW"
+},
+{
+"key": "020201",
+"name": "KEYER TYPE",
+"spec": "0: OFF 1: BUG 2: ELEKEY-A 3: ELEKEY-B 4: ELEKEY-Y 5: ACS",
+"digits": 1,
+"group": "CW SETTING / KEYER"
+},
+{
+"key": "020202",
+"name": "KEYER DOT/DASH",
+"spec": "0: NOR 1: REV",
+"digits": 1,
+"group": "CW SETTING / KEYER"
+},
+{
+"key": "020203",
+"name": "CW WEIGHT",
+"spec": "2.5 ~ 4.5 (P4 = 25 ~ 45)",
+"digits": 2,
+"group": "CW SETTING / KEYER"
+},
+{
+"key": "020204",
+"name": "NUMBER STYLE",
+"spec": "0: 1290 1: AUNO 2: AUNT 3: A2NO 4: A2NT 5: 12NO 6: 12NT",
+"digits": 1,
+"group": "CW SETTING / KEYER"
+},
+{
+"key": "020205",
+"name": "CONTEST NUMBER",
+"spec": "0001 ~ 9999",
+"digits": 4,
+"group": "CW SETTING / KEYER"
+},
+{
+"key": "020206",
+"name": "CW MEMORY 1",
+"spec": "0: TEXT 1: MESSAGE",
+"digits": 1,
+"group": "CW SETTING / KEYER"
+},
+{
+"key": "020207",
+"name": "CW MEMORY 2",
+"spec": "0: TEXT 1: MESSAGE",
+"digits": 1,
+"group": "CW SETTING / KEYER"
+},
+{
+"key": "020208",
+"name": "CW MEMORY 3",
+"spec": "0: TEXT 1: MESSAGE",
+"digits": 1,
+"group": "CW SETTING / KEYER"
+},
+{
+"key": "020209",
+"name": "CW MEMORY 4",
+"spec": "0: TEXT 1: MESSAGE",
+"digits": 1,
+"group": "CW SETTING / KEYER"
+},
+{
+"key": "020210",
+"name": "CW MEMORY 5",
+"spec": "0: TEXT 1: MESSAGE",
+"digits": 1,
+"group": "CW SETTING / KEYER"
+},
+{
+"key": "020211",
+"name": "REPEAT INTERVAL",
+"spec": "1 ~ 60 sec (P4 = 01 ~ 60)",
+"digits": 2,
+"group": "CW SETTING / KEYER"
+},
+{
+"key": "020301",
+"name": "CW DECODE BW",
+"spec": "0: 25 Hz 1: 50 Hz 2: 100 Hz 3: 250 Hz",
+"digits": 1,
+"group": "CW SETTING / DECODE CW"
+},
+{
+"key": "030101",
+"name": "NB WIDTH",
+"spec": "0: 1 ms 1: 3 ms 2: 10 ms",
+"digits": 1,
+"group": "OPERATION SETTING / GENERAL"
+},
+{
+"key": "030102",
+"name": "NB REJECTION",
+"spec": "0: 10 dB 1: 30 dB 2: 50 dB",
+"digits": 1,
+"group": "OPERATION SETTING / GENERAL"
+},
+{
+"key": "030103",
+"name": "BEEP LEVEL",
+"spec": "0 ~ 100 (P4 = 000 ~ 100)",
+"digits": 3,
+"group": "OPERATION SETTING / GENERAL"
+},
+{
+"key": "030104",
+"name": "RF/SQL VR",
+"spec": "0: RF 1: SQL",
+"digits": 1,
+"group": "OPERATION SETTING / GENERAL"
+},
+{
+"key": "030105",
+"name": "TUNER SELECT",
+"spec": "0: INT 1: EXT1 2: EXT2 3: EXT3",
+"digits": 1,
+"group": "OPERATION SETTING / GENERAL"
+},
+{
+"key": "030106",
+"name": "232C RATE",
+"spec": "0: 4800 bps 1: 9600 bps 2: 19200 bps 3: 38400 bps",
+"digits": 1,
+"group": "OPERATION SETTING / GENERAL"
+},
+{
+"key": "030107",
+"name": "232C TIME OUT TIMER",
+"spec": "0: 10 msec 1: 100 msec 2: 1000 msec 3: 3000 msec",
+"digits": 1,
+"group": "OPERATION SETTING / GENERAL"
+},
+{
+"key": "030108",
+"name": "CAT RATE",
+"spec": "0: 4800 bps 1: 9600 bps 2: 19200 bps 3: 38400 bps",
+"digits": 1,
+"group": "OPERATION SETTING / GENERAL"
+},
+{
+"key": "030109",
+"name": "CAT TIME OUT TIMER",
+"spec": "0: 10 msec 1: 100 msec 2: 1000 msec 3: 3000 msec",
+"digits": 1,
+"group": "OPERATION SETTING / GENERAL"
+},
+{
+"key": "030110",
+"name": "CAT RTS",
+"spec": "0: DISABLE 1: ENABLE",
+"digits": 1,
+"group": "OPERATION SETTING / GENERAL"
+},
+{
+"key": "030111",
+"name": "QMB CH",
+"spec": "0: 5ch 1: 10ch",
+"digits": 1,
+"group": "OPERATION SETTING / GENERAL"
+},
+{
+"key": "030112",
+"name": "MEM GROUP",
+"spec": "0: DISABLE 1: ENABLE",
+"digits": 1,
+"group": "OPERATION SETTING / GENERAL"
+},
+{
+"key": "030113",
+"name": "QUICK SPLIT INPUT",
+"spec": "0: DISABLE 1: ENABLE",
+"digits": 1,
+"group": "OPERATION SETTING / GENERAL"
+},
+{
+"key": "030114",
+"name": "QUICK SPLIT FREQ",
+"spec": "–20 kHz ~ +00 (or –00) ~ +20 kHz (P4= –20 ~ +00 or –00 ~ +20)",
+"digits": 3,
+"group": "OPERATION SETTING / GENERAL"
+},
+{
+"key": "030115",
+"name": "SPLIT FREQ DISPLAY",
+"spec": "0: FREQ 1: DELTA",
+"digits": 1,
+"group": "OPERATION SETTING / GENERAL"
+},
+{
+"key": "030116",
+"name": "TX TIME OUT TIMER",
+"spec": "0 (OFF) ~ 30 min (P4= 00 ~ 30)",
+"digits": 2,
+"group": "OPERATION SETTING / GENERAL"
+},
+{
+"key": "030117",
+"name": "MIC SCAN",
+"spec": "0: DISABLE 1: ENABLE",
+"digits": 1,
+"group": "OPERATION SETTING / GENERAL"
+},
+{
+"key": "030118",
+"name": "MIC SCAN RESUME",
+"spec": "0: PAUSE 1: TIME",
+"digits": 1,
+"group": "OPERATION SETTING / GENERAL"
+},
+{
+"key": "030119",
+"name": "REF FREQ ADJ",
+"spec": "–25 ~ +00 (or –00) ~ +25 (P4= –25 ~ +00 or –00 ~ +25)",
+"digits": 3,
+"group": "OPERATION SETTING / GENERAL"
+},
+{
+"key": "030120",
+"name": "KEYBOARD LANGUAGE",
+"spec": "00: JAPANESE 01: ENGLISH(US) 02: ENGLISH(UK) 03: FRENCH 04: FRENCH(CA) 05: GERMAN 06: PORTUGUESE 07: PORTUGUESE(BR) 08: SPANISH 09: SPANISH(LATAM) 10: ITALIAN",
+"digits": 2,
+"group": "OPERATION SETTING / GENERAL"
+},
+{
+"key": "030201",
+"name": "APF WIDTH",
+"spec": "0: NARROW 1: MEDIUM 2: WIDE",
+"digits": 1,
+"group": "OPERATION SETTING / RX-DSP"
+},
+{
+"key": "030202",
+"name": "CONTOUR LEVEL",
+"spec": "–40 ~ 0 ~ +20 (P4 = –40 ~ –00 or +00 ~ +20)",
+"digits": 3,
+"group": "OPERATION SETTING / RX-DSP"
+},
+{
+"key": "030203",
+"name": "CONTOUR WIDTH",
+"spec": "01 ~ 11",
+"digits": 2,
+"group": "OPERATION SETTING / RX-DSP"
+},
+{
+"key": "030204",
+"name": "IF NOTCH WIDTH",
+"spec": "0: NARROW 1: WIDE",
+"digits": 1,
+"group": "OPERATION SETTING / RX-DSP"
+},
+{
+"key": "030301",
+"name": "AMC RELEASE TIME",
+"spec": "0: FAST 1: MID 2: SLOW",
+"digits": 1,
+"group": "OPERATION SETTING / TX AUDIO"
+},
+{
+"key": "030302",
+"name": "PRMTRC EQ1 FREQ",
+"spec": "00: OFF 01: 100 Hz ~ 07: 700 Hz",
+"digits": 2,
+"group": "OPERATION SETTING / TX AUDIO"
+},
+{
+"key": "030303",
+"name": "PRMTRC EQ1 LEVEL",
+"spec": "–20 ~ 0 ~ +10 (P4 = –20 ~ –00 or +00 ~ +10)",
+"digits": 3,
+"group": "OPERATION SETTING / TX AUDIO"
+},
+{
+"key": "030304",
+"name": "PRMTRC EQ1 BWTH",
+"spec": "01 ~ 10",
+"digits": 2,
+"group": "OPERATION SETTING / TX AUDIO"
+},
+{
+"key": "030305",
+"name": "PRMTRC EQ2 FREQ",
+"spec": "00: OFF 01: 700 Hz ~ 09: 1500 Hz",
+"digits": 2,
+"group": "OPERATION SETTING / TX AUDIO"
+},
+{
+"key": "030306",
+"name": "PRMTRC EQ2 LEVEL",
+"spec": "–20 ~ 0 ~ +10 (P4 = –20 ~ –00 or +00 ~ +10)",
+"digits": 3,
+"group": "OPERATION SETTING / TX AUDIO"
+},
+{
+"key": "030307",
+"name": "PRMTRC EQ2 BWTH",
+"spec": "01 ~ 10",
+"digits": 2,
+"group": "OPERATION SETTING / TX AUDIO"
+},
+{
+"key": "030308",
+"name": "PRMTRC EQ3 FREQ",
+"spec": "00: OFF 01: 1500 Hz ~ 18: 3200 Hz",
+"digits": 2,
+"group": "OPERATION SETTING / TX AUDIO"
+},
+{
+"key": "030309",
+"name": "PRMTRC EQ3 LEVEL",
+"spec": "–20 ~ 0 ~ +10 (P4 = –20 ~ –00 or +00 ~ +10)",
+"digits": 3,
+"group": "OPERATION SETTING / TX AUDIO"
+},
+{
+"key": "030310",
+"name": "PRMTRC EQ3 BWTH",
+"spec": "01 ~ 10",
+"digits": 2,
+"group": "OPERATION SETTING / TX AUDIO"
+},
+{
+"key": "030311",
+"name": "P PRMTRC EQ1 FREQ",
+"spec": "00: OFF 01: 100 Hz ~ 07: 700 Hz",
+"digits": 2,
+"group": "OPERATION SETTING / TX AUDIO"
+},
+{
+"key": "030312",
+"name": "P PRMTRC EQ1 LEVEL",
+"spec": "–20 ~ 0 ~ +10 (P4 = –20 ~ –00 or +00 ~ +10)",
+"digits": 3,
+"group": "OPERATION SETTING / TX AUDIO"
+},
+{
+"key": "030313",
+"name": "P PRMTRC EQ1 BWTH",
+"spec": "01 ~ 10",
+"digits": 2,
+"group": "OPERATION SETTING / TX AUDIO"
+},
+{
+"key": "030314",
+"name": "P PRMTRC EQ2 FREQ",
+"spec": "00: OFF 01: 700 Hz ~ 09: 1500 Hz",
+"digits": 2,
+"group": "OPERATION SETTING / TX AUDIO"
+},
+{
+"key": "030315",
+"name": "P PRMTRC EQ2 LEVEL",
+"spec": "–20 ~ 0 ~ +10 (P4 = –20 ~ –00 or +00 ~ +10)",
+"digits": 3,
+"group": "OPERATION SETTING / TX AUDIO"
+},
+{
+"key": "030316",
+"name": "P PRMTRC EQ2 BWTH",
+"spec": "01 ~ 10",
+"digits": 2,
+"group": "OPERATION SETTING / TX AUDIO"
+},
+{
+"key": "030317",
+"name": "P PRMTRC EQ3 FREQ",
+"spec": "00: OFF 01: 1500 Hz ~ 18: 3200 Hz",
+"digits": 2,
+"group": "OPERATION SETTING / TX AUDIO"
+},
+{
+"key": "030318",
+"name": "P PRMTRC EQ3 LEVEL",
+"spec": "–20 ~ 0 ~ +10 (P4 = –20 ~ –00 or +00 ~ +10)",
+"digits": 3,
+"group": "OPERATION SETTING / TX AUDIO"
+},
+{
+"key": "030319",
+"name": "P PRMTRC EQ3 BWTH",
+"spec": "01 ~ 10",
+"digits": 2,
+"group": "OPERATION SETTING / TX AUDIO"
+},
+{
+"key": "030401",
+"name": "HF MAX POWER",
+"spec": "5 ~ 100 (P4 = 005 ~ 100)",
+"digits": 3,
+"group": "OPERATION SETTING / TX GENERAL"
+},
+{
+"key": "030402",
+"name": "50M MAX POWER",
+"spec": "5 ~ 100 (P4 = 005 ~ 100)",
+"digits": 3,
+"group": "OPERATION SETTING / TX GENERAL"
+},
+{
+"key": "030403",
+"name": "70M MAX POWER",
+"spec": "5 ~ 50 (P4 = 005 ~ 050)",
+"digits": 3,
+"group": "OPERATION SETTING / TX GENERAL"
+},
+{
+"key": "030404",
+"name": "AM MAX POWER",
+"spec": "5 ~ 25 (P4 = 005 ~ 025)",
+"digits": 3,
+"group": "OPERATION SETTING / TX GENERAL"
+},
+{
+"key": "030405",
+"name": "VOX SELECT",
+"spec": "0: MIC 1: DATA",
+"digits": 1,
+"group": "OPERATION SETTING / TX GENERAL"
+},
+{
+"key": "030406",
+"name": "DATA VOX GAIN",
+"spec": "0 ~ 100 (P4 = 000 ~ 100)",
+"digits": 3,
+"group": "OPERATION SETTING / TX GENERAL"
+},
+{
+"key": "030407",
+"name": "EMERGENCY FREQ TX",
+"spec": "0: DISABLE 1: ENABLE",
+"digits": 1,
+"group": "OPERATION SETTING / TX GENERAL"
+},
+{
+"key": "030501",
+"name": "SSB/CW DIAL STEP",
+"spec": "0: 5 Hz 1: 10 Hz",
+"digits": 1,
+"group": "OPERATION SETTING / TUNING"
+},
+{
+"key": "030502",
+"name": "RTTY/PSK DIAL STEP",
+"spec": "0: 5 Hz 1: 10 Hz",
+"digits": 1,
+"group": "OPERATION SETTING / TUNING"
+},
+{
+"key": "030503",
+"name": "CH STEP",
+"spec": "0: 1 kHz 1: 2.5 kHz 2: 5 kHz 3: 10 kHz",
+"digits": 1,
+"group": "OPERATION SETTING / TUNING"
+},
+{
+"key": "030504",
+"name": "AM CH STEP",
+"spec": "0: 2.5 kHz 1: 5 kHz 2: 9 kHz 3: 10 kHz 4: 12.5 kHz 5: 25 kHz",
+"digits": 1,
+"group": "OPERATION SETTING / TUNING"
+},
+{
+"key": "030505",
+"name": "FM CH STEP",
+"spec": "0: 5 kHz 1: 6.25 kHz 2: 10 kHz 3: 12.5 kHz 4: 20 kHz 5: 25 kHz",
+"digits": 1,
+"group": "OPERATION SETTING / TUNING"
+},
+{
+"key": "030506",
+"name": "MAIN STEPS PER REV.",
+"spec": "0: 250 1: 500 2: 1000",
+"digits": 1,
+"group": "OPERATION SETTING / TUNING"
+},
+{
+"key": "030507",
+"name": "MPVD STEPS PER REV.",
+"spec": "0: 250 1: 500",
+"digits": 1,
+"group": "OPERATION SETTING / TUNING"
+},
+{
+"key": "040101",
+"name": "MY CALL",
+"spec": "TEXT",
+"digits": 12,
+"group": "DISPLAY SETTING / DISPLAY"
+},
+{
+"key": "040102",
+"name": "MY CALL TIME",
+"spec": "0: OFF 1: 0.5 sec 2: 1 sec 3: 2 sec 4: 3 sec 5: 5 sec",
+"digits": 1,
+"group": "DISPLAY SETTING / DISPLAY"
+},
+{
+"key": "040103",
+"name": "SCREEN SAVER",
+"spec": "0: OFF 1: 15 min 2: 30 min 3: 60 min",
+"digits": 1,
+"group": "DISPLAY SETTING / DISPLAY"
+},
+{
+"key": "040104",
+"name": "DIMMER LED",
+"spec": "00 ~ 20",
+"digits": 2,
+"group": "DISPLAY SETTING / DISPLAY"
+},
+{
+"key": "040105",
+"name": "MOUSE POINTER SPEED",
+"spec": "00 ~ 20",
+"digits": 2,
+"group": "DISPLAY SETTING / DISPLAY"
+},
+{
+"key": "040201",
+"name": "RBW",
+"spec": "0: HIGH 1: MID 2: LOW",
+"digits": 1,
+"group": "DISPLAY SETTING / SCOPE"
+},
+{
+"key": "040202",
+"name": "SCOPE CTR",
+"spec": "0: FILTER 1: CAR POINT",
+"digits": 1,
+"group": "DISPLAY SETTING / SCOPE"
+},
+{
+"key": "040203",
+"name": "2D DISP SENSITIVITY",
+"spec": "0: NORMAL 1: HI",
+"digits": 1,
+"group": "DISPLAY SETTING / SCOPE"
+},
+{
+"key": "040204",
+"name": "3DSS DISP SENSITIVITY",
+"spec": "0: NORMAL 1: HI",
+"digits": 1,
+"group": "DISPLAY SETTING / SCOPE"
+},
+{
+"key": "040301",
+"name": "EXT DISPLAY",
+"spec": "0: DISABLE 1: ENABLE",
+"digits": 1,
+"group": "DISPLAY SETTING / EXT-MONITOR"
+},
+{
+"key": "040302",
+"name": "PIXEL",
+"spec": "0: 800x480 1: 800x600",
+"digits": 1,
+"group": "DISPLAY SETTING / EXT-MONITOR"
+}
+]

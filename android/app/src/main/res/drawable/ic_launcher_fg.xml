@@ -1,0 +1,8 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- ekran z waterfallem i wskazówką częstotliwości -->
+    <path android:fillColor="#000000" android:pathData="M28,34h52a4,4 0 0 1 4,4v32a4,4 0 0 1 -4,4h-52a4,4 0 0 1 -4,-4v-32a4,4 0 0 1 4,-4z"/>
+    <path android:fillColor="#29B6FF" android:pathData="M28,60 L34,56 L38,58 L42,46 L46,57 L52,55 L54,40 L57,56 L63,54 L68,50 L72,57 L80,55 L80,70 L28,70z"/>
+    <path android:fillColor="#FFE14D" android:pathData="M53,38h2v32h-2z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M30,40h14v3h-14z"/>
+</vector>

@@ -1,0 +1,22 @@
+#!/bin/bash
+# TRX Console by SP3WRO - obsługa serwera / server helper
+set -euo pipefail
+PY=/opt/trxconsole/venv/bin/python
+APP=/opt/trxconsole/trx_console.py
+as_user() { runuser -u trxconsole -- env HOME=/var/lib/trxconsole LANG="${LANG:-C.UTF-8}" "$PY" "$APP" --server "$@"; }
+need_root() { [ "$(id -u)" = 0 ] || { echo "sudo trxconsole $1"; exit 1; }; }
+case "${1:-}" in
+  info)      need_root info; as_user --info ;;
+  password)  need_root password; systemctl stop trxconsole; as_user --set-password || { systemctl start trxconsole; exit 1; }; systemctl start trxconsole ;;
+  status)    systemctl status trxconsole --no-pager ;;
+  log)       journalctl -u trxconsole -n 100 -f ;;
+  start|stop|restart) need_root "$1"; systemctl "$1" trxconsole ;;
+  devices)   echo "CAT:";   ls -l /dev/serial/by-id/ 2>/dev/null || echo "  -"
+             echo "Audio:"; cat /proc/asound/cards 2>/dev/null || echo "  -" ;;
+  uninstall) need_root uninstall
+             systemctl disable --now trxconsole 2>/dev/null || true
+             rm -rf /opt/trxconsole /etc/systemd/system/trxconsole.service /usr/local/bin/trxconsole
+             systemctl daemon-reload
+             echo "Ustawienia zostały w / settings kept in: /var/lib/trxconsole" ;;
+  *) echo "trxconsole info|password|status|log|devices|start|stop|restart|uninstall" ;;
+esac

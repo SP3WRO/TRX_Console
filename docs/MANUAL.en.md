@@ -1,0 +1,180 @@
+# TRX Console and TRX Remote: manual
+
+[Polska wersja](INSTRUKCJA.pl.md) · [Back to README](../README.md)
+
+1. [Windows: installation](#1-windows-installation)
+2. [Connecting the radio](#2-connecting-the-radio)
+3. [Main panel](#3-main-panel)
+4. [The RADIO window](#4-the-radio-window)
+5. [Repeaters](#5-repeaters)
+6. [Audio and transmitting](#6-audio-and-transmitting)
+7. [WSJT-X, loggers and DX Cluster](#7-wsjt-x-loggers-and-dx-cluster)
+8. [Phone: TRX Remote](#8-phone-trx-remote)
+9. [Linux server](#9-linux-server)
+10. [Supported radios and limitations](#10-supported-radios-and-limitations)
+11. [Files, building and tests](#11-files-building-and-tests)
+
+## 1. Windows: installation
+
+1. Install Python 3.11 or newer from [python.org](https://www.python.org/downloads/) and tick *Add to PATH*.
+2. Unpack the archive and run `pc\start.bat`. The first start downloads the libraries `pyserial`, `numpy`, `sounddevice` and `pywebview`.
+3. Optional: `pc\build_exe.bat` creates a standalone program in `pc\dist\TRX Console by SP3WRO`.
+
+The **EN/PL** button at the top changes the language. To try the program without a radio, choose the port `SIM` in *Settings → Radio* and any model.
+
+## 2. Connecting the radio
+
+![Radio settings](../Screenshots/pc-settings-en.png)
+
+Open *Settings → Radio*, choose the port and the model, then *Connect*. The page shows only the fields and hints for the selected make.
+
+| Radio | Port and settings |
+|---|---|
+| **Yaesu with ASCII CAT** | Port *Enhanced* (CP2105, usually the higher COM number). Model and speed can stay on *Auto*. |
+| **Old Yaesu with binary CAT** | Choose the model by hand; these radios do not identify themselves. 4800 bd, 2 stop bits (FT-847: 57600 bd). |
+| **Icom** | Leave *CI-V address* empty if you have not changed it in the radio. The speed must match the radio. For the RF spectrum use 115200 bd over USB; on the IC-7300 also set *CI-V USB Port = Unlink*. Set *USB SEND* to OFF. Older models need a CI-V interface (CT-17 or compatible). |
+| **Kenwood HF** | The same COM speed as in the radio menu. RS-232 models need a full cable with RTS/CTS; the oldest need an IF-232C interface. |
+| **Kenwood TM/TH** | The speed of the PC port as in the radio menu; the TNC must not occupy the port. The program controls band A. |
+
+*Auto* recognises Yaesu with ASCII CAT, Icom and Kenwood. The search can take over ten seconds the first time.
+
+Click the model name at the top to see its protocol, where the command set comes from, and its known limitations.
+
+![Limitations of a model](../Screenshots/pc-limits-en.png)
+
+**Power on/off:** the ⏻ button also works when the program is not yet connected, if the radio supports it.
+
+## 3. Main panel
+
+![Main panel](../Screenshots/pc-ft991a-en.png)
+
+- **Tuning:** turn the mouse wheel over a digit to change that digit, or click the frequency and type it (`7.074`, `14250` or `7.139.970`). On the RF spectrum, click to tune.
+- **Bands and modes:** only those the radio has. In phone modes the sideband is set automatically: LSB below 10 MHz, USB above.
+- **Levels:** right click on a slider restores the default. On Icom radios the power slider is in percent, because that is how CI-V reports it.
+- **M1–M6:** program memories with frequency, mode, name, shift and tone. *STORE* and then a button saves.
+- **Station name:** in memory mode the name of the radio channel, in VFO mode the nearest repeater from the list. Set your locator in *Settings → Repeaters*. Click the name to enter your own.
+- **PTT:** button, space bar or *PTT HOLD*. Losing window focus releases PTT, and *Settings → Remote access* sets the transmit time limit.
+
+## 4. The RADIO window
+
+Tabs appear only when the radio supports them.
+
+**All functions** – the remaining CAT commands of the model, grouped by topic. Changes take effect at once.
+
+![All functions](../Screenshots/pc-functions-en.png)
+
+**Radio memories** – read all channels, edit them in the table, write back the changed ones. The program reads every written channel again and compares it. CSV import and export uses the CHIRP format.
+
+![Radio memories](../Screenshots/pc-memories-en.png)
+
+**Radio menu** (FTDX10, FT-991, FT-991A, FT-891) – the whole EX menu with search, plus backup and restore. Restore writes only items that differ and never changes the CAT speed.
+
+![Radio menu](../Screenshots/pc-menu-en.png)
+
+**Clock and callsign** – sets the radio clock from the PC where CAT allows it. **Power** – on and off.
+
+## 5. Repeaters
+
+![Repeaters](../Screenshots/pc-repeaters-en.png)
+
+1. *Download from przemienniki.net* (Poland), or *Load a file*: RXF, CHIRP CSV, GPX, KML or JSON.
+2. Filter by band, distance from your locator, mode, call or town.
+3. **▶ VFO** tunes the radio to a repeater, with shift and tone.
+4. Tick repeaters, choose the first channel and click *Send selected to the radio*. The list of overwritten channels is shown for confirmation first.
+
+On Yaesu radios the size of the offset is shared by a whole band (radio menu). The program compares it with what the repeaters need and offers to change it. For radios without memory writing over CAT, export the selection to CHIRP.
+
+## 6. Audio and transmitting
+
+The program looks for the radio's *USB AUDIO CODEC* by itself; you can choose another card in *Settings → Audio*. *AUDIO* starts reception, *MONI* plays it on this computer, *PC MIC* transmits with this computer's microphone.
+
+To transmit audio from the PC or phone, the radio must take its modulation from USB or the rear jack. Click *Settings → Audio → Prepare the radio*: the program shows what it will change and remembers the previous values. *Restore the hand microphone* undoes it.
+
+- **The FT-891 has no USB sound card.** It needs an external audio interface on the DATA jack.
+- **Radios without PTT over CAT** (for example the IC-706MkIIG) have no PTT button until you choose RTS or DTR in *Settings → Radio → PTT* and have a matching cable.
+- **Voice CQ:** five recordings from the microphone or from WAV/MP3 files, with a repeating beacon. The beacon does not listen for replies; say your callsign in the message.
+
+## 7. WSJT-X, loggers and DX Cluster
+
+- **WSJT-X, JTDX, Log4OM:** choose *Hamlib NET rigctl* with the address `127.0.0.1:4532`. All programs share one connection to the radio.
+- **FT8/FT4 buttons:** in WSJT-X enable *Reporting → UDP Server* `127.0.0.1`, port 2237, and *Accept UDP requests*.
+- **DX Cluster:** enter the host and your callsign in *Settings → DX Cluster*. Clicking a spot tunes the radio and picks the mode.
+
+## 8. Phone: TRX Remote
+
+<p>
+<img src="../Screenshots/phone-connect-en.png" width="30%" alt="Connection screen">
+<img src="../Screenshots/phone-radio-en.png" width="30%" alt="Radio panel">
+<img src="../Screenshots/phone-controls-en.png" width="30%" alt="Controls">
+</p>
+
+1. On the PC: *Settings → Remote access* → enable, note the **PIN**, click *Allow in Windows Firewall*.
+2. On the phone: install the APK (Android asks for permission to install from this source), press **SEARCH**, enter the PIN, press **CONNECT**.
+
+The display with the frequency and waterfall stays at the top while the controls scroll below. Tune by dragging the frequency, with the arrow buttons, by typing, or by tapping the RF spectrum. Hold **PTT** to transmit; **HOLD** latches it. The first time, the app asks for consent to transmit.
+
+**Safety:** the phone needs the PIN and must be in the local network. It cannot change the program's settings, the radio menu or memories. PTT is released 1.5 s after the connection is lost, when you leave the app, and when the time limit runs out. Transmitting from the phone can be disabled on the PC.
+
+## 9. Linux server
+
+Connect the radio over USB to a Linux computer without a monitor, for example a Raspberry Pi, and operate it with the phone or from a browser on any computer in the network. The browser panel is the same as on Windows, with audio and microphone.
+
+**Requirements:** Debian 11+, Ubuntu 22.04+ or Raspberry Pi OS (Bullseye or newer), Python 3.9+, systemd, internet access during installation. The installer was tested on Ubuntu 24.04.
+
+```
+tar xzf TRX-Console-2.3.1-Linux.tar.gz
+cd TRX-Console-2.3.1-Linux/linux
+sudo ./install.sh
+```
+
+The installer asks for the administrator password, creates a service that starts at boot, and prints the panel address and the PIN. Run a newer version of the installer to update; settings are kept.
+
+![Login page](../Screenshots/server-login.png)
+
+Open `https://ADDRESS:7843/`. The browser warns about an unknown certificate, because the server issued it to itself: choose *Advanced → Proceed*. Then select the port `/dev/serial/by-id/…` and the model in *Settings → Radio*.
+
+| Command | What it does |
+|---|---|
+| `sudo trxconsole info` | addresses and PIN |
+| `sudo trxconsole password` | new administrator password |
+| `trxconsole status`, `trxconsole log` | status and log |
+| `trxconsole devices` | detected radio ports and sound cards |
+| `sudo trxconsole restart` | restart |
+| `sudo trxconsole uninstall` | remove the program; settings stay |
+
+**Security**
+- The server accepts connections from the local network only. **Do not forward its ports on the router.** From outside, use a VPN to your own network, for example WireGuard.
+- After 5 wrong passwords an address waits a minute.
+- Ports: TCP 7843 (panel), TCP 7800 (phone), UDP 7399 (search). If `ufw` is active, the installer opens them for private networks only.
+- **Set a transmit time limit (TOT) in the radio itself.** Stopping the service releases the transmitter, but if the server loses power or the USB cable falls out during a transmission, only the radio can stop it.
+
+**If something does not work**
+- *The radio port is busy:* often ModemManager: `sudo systemctl disable --now ModemManager`.
+- *The radio transmits for a moment when connecting:* set *USB SEND* to OFF; Linux briefly raises RTS/DTR when it opens a port.
+- `rigctld` and WSJT-X work on the server itself, not over the network.
+
+## 10. Supported radios and limitations
+
+- **Yaesu (33):** FTDX10, FT-991A, FT-991, FT-891, FTDX101D, FTDX101MP, FT-710, FTX-1, FTDX3000, FTDX1200, FT-950, FT-2000 / FT-2000D, FTDX5000, FTDX9000 (D/MP/Contest), FT-450D, FT-450, FT-817 / FT-817ND, FT-818ND, FT-857 / FT-857D, FT-897 / FT-897D, FT-847, FT-100 / FT-100D, FT-920, FT-1000MP / MARK-V / Field, FT-1000D, FT-990, FT-900, FT-890, FT-840, FT-747GX, FT-757GX / GXII, FT-767GX, FT-736R
+- **Icom (73):** IC-7300, IC-7300MK2, IC-7610, IC-7760, IC-7850 / IC-7851, IC-7800, IC-7700, IC-7600, IC-7410, IC-7200, IC-705, IC-905, IC-9700, IC-9100, IC-7100, IC-7000, IC-718, IC-78, IC-703, IC-706, IC-706MkII, IC-706MkIIG, IC-746, IC-746PRO, IC-756, IC-756PRO, IC-756PROII, IC-756PROIII, IC-775, IC-781, IC-765, IC-761, IC-751, IC-738, IC-737, IC-736, IC-735, IC-729, IC-728, IC-726, IC-725, IC-707, IC-910H, IC-970, IC-821H, IC-820H, IC-275, IC-271, IC-375, IC-475, IC-471, IC-575, IC-1275, ID-52A/E (PLUS), ID-51, ID-31, ID-5100, ID-4100, IC-2730, IC-R8600, IC-R9500, IC-R9000, IC-R8500, IC-R7100, IC-R7000, IC-R75, IC-R72, IC-R71, IC-R30, IC-R20, IC-R10, IC-R6, IC-RX7
+- **Kenwood (38):** TS-990S, TS-890S, TS-590SG, TS-590S, TS-480HX (200 W), TS-480SAT (100 W), TS-2000, TS-870S, TS-570S, TS-570D, TS-950SDX, TS-950S, TS-940S, TS-930S (with interface), TS-850S, TS-790A/E, TS-711, TS-811, TS-690S, TS-450S, TS-440S, TS-680S, TS-140S, TS-60S, TS-50S, TRC-80, R-5000, TM-D710 / D710G, TM-V71A/E, TM-D700A/E, TM-V7A/E, TH-D75A/E, TH-D74A/E, TH-D72A/E, TH-D7A/E, TH-F7E, TH-F6A, TH-G71A/E
+
+- **Tested on real radios:** the author operates an FT-991A with this program. Everything else, including all Icom and Kenwood models, has been checked on simulators only.
+- **Old binary Yaesu CAT:** frequency, mode, PTT, VFO and split, and the functions the model has; no levels, menu or memories.
+- **FTX-1:** memories are disabled until they are verified on a radio.
+- **Memories:** the IC-7610, IC-7800, IC-7000 and some older Icoms can only be written, without names. The TS-990S is read-only. On the IC-705 and IC-905 groups 00–04 are supported.
+- **Meters:** the calibration of PO, SWR, IDD and VDD is approximate.
+- **Not supported**, because they use other protocols: Icom marine IC-M…, IC-PCR…, IC-F8101, IC-92D and ID-1.
+
+## 11. Files, building and tests
+
+```
+pc/        the program (Python) and its web panel
+linux/     server installer, systemd service, trxconsole command
+android/   TRX Remote (Kotlin, Jetpack Compose)
+docs/      manuals
+```
+
+- **Settings:** `%APPDATA%\TRXConsole` on Windows, `~/.trxconsole` on Linux, `/var/lib/trxconsole/.trxconsole` for the server.
+- **Android app:** open `android` in Android Studio, or run `./gradlew assembleDebug`. An APK you build yourself is signed with your own key, so uninstall the released app first.
+- **Tests** (no radio needed), in `pc`: `python tests/test_ik.py`, `test_nowy_cat.py`, `test_stary_cat.py`, `test_21.py`, and `test_server.py` on Linux.

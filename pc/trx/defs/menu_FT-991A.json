@@ -1,0 +1,921 @@
+[
+{
+"key": "001",
+"name": "AGC FAST DELAY",
+"spec": "20 ~ 4000 msec (P2= 0020 ~ 4000, 20 msec/step)",
+"digits": 4
+},
+{
+"key": "002",
+"name": "AGC MID DELAY",
+"spec": "20 ~ 4000 msec (P2= 0020 ~ 4000, 20 msec/step)",
+"digits": 4
+},
+{
+"key": "003",
+"name": "AGC SLOW DELAY",
+"spec": "20 ~ 4000 msec (P2= 0020 ~ 4000, 20 msec/step)",
+"digits": 4
+},
+{
+"key": "004",
+"name": "HOME FUNCTION",
+"spec": "0: SCOPE 1: FUNCTION",
+"digits": 1
+},
+{
+"key": "005",
+"name": "MY CALL INDICATION",
+"spec": "0 ~ 5 sec",
+"digits": 1
+},
+{
+"key": "006",
+"name": "DISPLAY COLOR",
+"spec": "0: BLUE 1: GRAY 2: GREEN 3: ORANGE 4: PURPLE 5: RED 6: SKY BLUE",
+"digits": 1
+},
+{
+"key": "007",
+"name": "DIMMER LED",
+"spec": "0: 1 1: 2",
+"digits": 1
+},
+{
+"key": "008",
+"name": "DIMMER TFT",
+"spec": "00 ~ 15",
+"digits": 2
+},
+{
+"key": "009",
+"name": "BAR MTR PEAK HOLD",
+"spec": "0: OFF 1: 0.5 sec 2: 1.0 sec 3: 2.0 sec",
+"digits": 1
+},
+{
+"key": "010",
+"name": "DVS RX OUT LEVEL",
+"spec": "0 ~ 100 (P2 = 000 ~ 100)",
+"digits": 3
+},
+{
+"key": "011",
+"name": "DVS TX OUT LEVEL",
+"spec": "0 ~ 100 (P2 = 000 ~ 100)",
+"digits": 3
+},
+{
+"key": "012",
+"name": "KEYER TYPE",
+"spec": "0: OFF 1: BUG 2: ELEKEY-A 3: ELEKEY-B 4: ELEKEY-Y 5: ACS",
+"digits": 1
+},
+{
+"key": "013",
+"name": "KEYER DOT/DASH",
+"spec": "0: NORMAL 1: REVERSE",
+"digits": 1
+},
+{
+"key": "014",
+"name": "CW WEIGHT",
+"spec": "2.5 ~ 4.5 (P2 = 25 ~ 45)",
+"digits": 2
+},
+{
+"key": "015",
+"name": "BEACON INTERVAL",
+"spec": "OFF / 1 ~ 690 sec (P2 = 000 ~ 690, 000: OFF)",
+"digits": 3
+},
+{
+"key": "016",
+"name": "NUMBER STYLE",
+"spec": "0: 1290 1: AUNO 2: AUNT 3: A2NO 4: A2NT 5: 12NO 6: 12NT",
+"digits": 1
+},
+{
+"key": "017",
+"name": "CONTEST NUMBER",
+"spec": "0000 ~ 9999",
+"digits": 4
+},
+{
+"key": "018",
+"name": "CW MEMORY 1",
+"spec": "0: TEXT 1: MESSAGE",
+"digits": 1
+},
+{
+"key": "019",
+"name": "CW MEMORY 2",
+"spec": "0: TEXT 1: MESSAGE",
+"digits": 1
+},
+{
+"key": "020",
+"name": "CW MEMORY 3",
+"spec": "0: TEXT 1: MESSAGE",
+"digits": 1
+},
+{
+"key": "021",
+"name": "CW MEMORY 4",
+"spec": "0: TEXT 1: MESSAGE",
+"digits": 1
+},
+{
+"key": "022",
+"name": "CW MEMORY 5",
+"spec": "0: TEXT 1: MESSAGE",
+"digits": 1
+},
+{
+"key": "023",
+"name": "NB WIDTH",
+"spec": "0: 1 ms 1: 3 ms 2: 10 ms",
+"digits": 1
+},
+{
+"key": "024",
+"name": "NB REJECTION",
+"spec": "0: 10 dB 1: 30 dB 2: 50 dB",
+"digits": 1
+},
+{
+"key": "025",
+"name": "NB LEVEL",
+"spec": "0 ~ 10 (P2 = 00 ~ 10)",
+"digits": 2
+},
+{
+"key": "026",
+"name": "BEEP LEVEL",
+"spec": "0 ~ 100 (P2 = 000 ~ 100)",
+"digits": 3
+},
+{
+"key": "027",
+"name": "TIME ZONE",
+"spec": "TZ",
+"digits": 5
+},
+{
+"key": "028",
+"name": "GPS/232C SELECT",
+"spec": "0: GPS1 1: GPS2 3: RS232C",
+"digits": 1
+},
+{
+"key": "029",
+"name": "232C RATE",
+"spec": "0: 4800 bps 1: 9600 bps 2: 19200 bps 3: 38400 bps",
+"digits": 1
+},
+{
+"key": "030",
+"name": "232C TOT",
+"spec": "0: 10 msec 1: 100 msec 2: 1000 msec 3: 3000 msec",
+"digits": 1
+},
+{
+"key": "031",
+"name": "CAT RATE",
+"spec": "0: 4800 bps 1: 9600 bps 2: 19200 bps 3: 38400 bps",
+"digits": 1
+},
+{
+"key": "032",
+"name": "CAT TOT",
+"spec": "0: 10 msec 1: 100 msec 2: 1000 msec 3: 3000 msec",
+"digits": 1
+},
+{
+"key": "033",
+"name": "CAT RTS",
+"spec": "0: DISABLE 1: ENABLE",
+"digits": 1
+},
+{
+"key": "034",
+"name": "MEM GROUP",
+"spec": "0: DISABLE 1: ENABLE",
+"digits": 1
+},
+{
+"key": "035",
+"name": "QUICK SPLIT FREQ",
+"spec": "–20 kHz ~ +00 (or –00) ~ +20 kHz (P2= –20 ~ +00 or –00 ~ +20)",
+"digits": 3
+},
+{
+"key": "036",
+"name": "TX TOT",
+"spec": "0 (OFF) ~ 30 min (P2= 00 ~ 30)",
+"digits": 2
+},
+{
+"key": "037",
+"name": "MIC SCAN",
+"spec": "0: DISABLE 1: ENABLE",
+"digits": 1
+},
+{
+"key": "038",
+"name": "MIC SCAN RESUME",
+"spec": "0: PAUSE 1: TIME",
+"digits": 1
+},
+{
+"key": "039",
+"name": "REF FREQ ADJ",
+"spec": "–25 ~ +00 (or –00) ~ +25 (P2= –25 ~ +00 or –00 ~ +25)",
+"digits": 3
+},
+{
+"key": "040",
+"name": "CLAR MODE SELECT",
+"spec": "0: RX 1: TX 2: TRX",
+"digits": 1
+},
+{
+"key": "041",
+"name": "AM LCUT FREQ",
+"spec": "00: OFF 01: 100 Hz ~ 19: 1000 Hz (50 Hz steps)",
+"digits": 2
+},
+{
+"key": "042",
+"name": "AM LCUT SLOPE",
+"spec": "0: 6 dB/oct 1: 18 dB/oct",
+"digits": 1
+},
+{
+"key": "043",
+"name": "AM HCUT FREQ",
+"spec": "00: OFF 01: 700 Hz ~ 67: 4000 Hz (50 Hz steps)",
+"digits": 2
+},
+{
+"key": "044",
+"name": "AM HCUT SLOPE",
+"spec": "0: 6 dB/oct 1: 18 dB/oct",
+"digits": 1
+},
+{
+"key": "045",
+"name": "AM MIC SELECT",
+"spec": "0: MIC 1: REAR",
+"digits": 1
+},
+{
+"key": "046",
+"name": "AM OUT LEVEL",
+"spec": "0 ~ 100 (P2 = 000 ~ 100)",
+"digits": 3
+},
+{
+"key": "047",
+"name": "AM PTT SELECT",
+"spec": "0: DAKY 1: RTS 2: DTR",
+"digits": 1
+},
+{
+"key": "048",
+"name": "AM PORT SELECT",
+"spec": "0: DATA 1: USB",
+"digits": 1
+},
+{
+"key": "049",
+"name": "AM DATA GAIN",
+"spec": "0 ~ 100 (P2 = 000 ~ 100)",
+"digits": 3
+},
+{
+"key": "050",
+"name": "CW LCUT FREQ",
+"spec": "00: OFF 01: 100 Hz ~ 19: 1000 Hz (50 Hz steps)",
+"digits": 2
+},
+{
+"key": "051",
+"name": "CW LCUT SLOPE",
+"spec": "0: 6 dB/oct 1: 18 dB/oct",
+"digits": 1
+},
+{
+"key": "052",
+"name": "CW HCUT FREQ",
+"spec": "00: OFF 01: 700 Hz ~ 67: 4000 Hz (50 Hz steps)",
+"digits": 2
+},
+{
+"key": "053",
+"name": "CW HCUT SLOPE",
+"spec": "0: 6 dB/oct 1: 18 dB/oct",
+"digits": 1
+},
+{
+"key": "054",
+"name": "CW OUT LEVEL",
+"spec": "0 ~ 100 (P2 = 000 ~ 100)",
+"digits": 3
+},
+{
+"key": "055",
+"name": "CW AUTO MODE",
+"spec": "0: OFF 1: 50 MHz 2: ON",
+"digits": 1
+},
+{
+"key": "056",
+"name": "CW BK-IN TYPE",
+"spec": "0: SEMI BREAK-IN 1: FULL BREAK-IN",
+"digits": 1
+},
+{
+"key": "057",
+"name": "CW BK-IN DELAY",
+"spec": "30 ~ 3000 msec (P2 = 0030 ~ 3000, 10 msec/step)",
+"digits": 4
+},
+{
+"key": "058",
+"name": "CW WAVE SHAPE",
+"spec": "0: 1 msec 1: 2 msec 2: 4 msec 3: 6 msec",
+"digits": 1
+},
+{
+"key": "059",
+"name": "CW FREQ DISPLAY",
+"spec": "0: DIRECT FREQ 1: PITCH OFFSET",
+"digits": 1
+},
+{
+"key": "060",
+"name": "PC KEYING",
+"spec": "0: OFF 1: DAKY 2: RTS 3: DTR",
+"digits": 1
+},
+{
+"key": "061",
+"name": "QSK DELAY TIME",
+"spec": "0: 15 msec 1: 20 msec 2: 25 mesc 3: 30 msec",
+"digits": 1
+},
+{
+"key": "062",
+"name": "DATA MODE",
+"spec": "0: PSK 1: OTHER",
+"digits": 1
+},
+{
+"key": "063",
+"name": "PSK TONE",
+"spec": "0: 1000 Hz 1: 1500 Hz 2: 2000 Hz",
+"digits": 1
+},
+{
+"key": "064",
+"name": "OTHER DISP (SSB)",
+"spec": "–3000 Hz ~ 0 ~ +3000 Hz (P2 = –3000 ~ –0000 or +0000 ~ +3000, 10 Hz steps)",
+"digits": 5
+},
+{
+"key": "065",
+"name": "OTHER SHIFT (SSB)",
+"spec": "–3000 Hz ~ 0 ~ +3000 Hz (P2 = –3000 ~ –0000 or +0000 ~ +3000, 10 Hz steps)",
+"digits": 5
+},
+{
+"key": "066",
+"name": "DATA LCUT FREQ",
+"spec": "00: OFF 01: 100 Hz ~ 19: 1000 Hz (50 Hz steps)",
+"digits": 2
+},
+{
+"key": "067",
+"name": "DATA LCUT SLOPE",
+"spec": "0: 6 dB/oct 1: 18 dB/oct",
+"digits": 1
+},
+{
+"key": "068",
+"name": "DATA HCUT FREQ",
+"spec": "00: OFF 01: 700 Hz ~ 67: 4000 Hz (50 Hz steps)",
+"digits": 2
+},
+{
+"key": "069",
+"name": "DATA HCUT SLOPE",
+"spec": "0: 6 dB/oct 1: 18 dB/oct",
+"digits": 1
+},
+{
+"key": "070",
+"name": "DATA IN SELECT",
+"spec": "0: MIC 1: REAR",
+"digits": 1
+},
+{
+"key": "071",
+"name": "DATA PTT SELECT",
+"spec": "0: DAKY 1: RTS 2: DTR",
+"digits": 1
+},
+{
+"key": "072",
+"name": "DATA PORT SELECT",
+"spec": "1: DATA 2: USB",
+"digits": 1
+},
+{
+"key": "073",
+"name": "DATA OUT LEVEL",
+"spec": "0 ~ 100 (P2 = 000 ~ 100)",
+"digits": 3
+},
+{
+"key": "074",
+"name": "FM MIC SELECT",
+"spec": "0: MIC 1: REAR",
+"digits": 1
+},
+{
+"key": "075",
+"name": "FM OUT LEVEL",
+"spec": "0 ~ 100 (P2 = 000 ~ 100)",
+"digits": 3
+},
+{
+"key": "076",
+"name": "FM PKT PTT SELECT",
+"spec": "0: DAKY 1: RTS 2: DTR",
+"digits": 1
+},
+{
+"key": "077",
+"name": "FM PKT PORT SELECT",
+"spec": "1: DATA 2: USB",
+"digits": 1
+},
+{
+"key": "078",
+"name": "FM PKT TX GAIN",
+"spec": "0 ~ 100 (P2 = 000 ~ 100)",
+"digits": 3
+},
+{
+"key": "079",
+"name": "FM PKT MODE",
+"spec": "0: 1200 1: 9600",
+"digits": 1
+},
+{
+"key": "080",
+"name": "RPT SHIFT 28MHz",
+"spec": "0 ~ 1000 kHz (P2 = 0000 ~ 1000, 10 kHz/step)",
+"digits": 4
+},
+{
+"key": "081",
+"name": "RPT SHIFT 50MHz",
+"spec": "0 ~ 4000 kHz (P2 = 0000 ~ 4000, 10 kHz/step)",
+"digits": 4
+},
+{
+"key": "082",
+"name": "RPT SHIFT 144MHz",
+"spec": "0 ~ 4000 kHz (P2 = 0000 ~ 4000, 10 kHz/step)",
+"digits": 4
+},
+{
+"key": "083",
+"name": "RPT SHIFT 430MHz",
+"spec": "0 ~ 10000 kHz (P2 = 0000 ~ 10000, 10 kHz/step)",
+"digits": 5
+},
+{
+"key": "084",
+"name": "ARS 144MHz",
+"spec": "0: OFF 1: ON",
+"digits": 1
+},
+{
+"key": "085",
+"name": "ARS 430MHz",
+"spec": "0: OFF 1: ON",
+"digits": 1
+},
+{
+"key": "086",
+"name": "DCS POLARITY",
+"spec": "0: Tn-Rn 1: Tn-Riv 2: Tiv-Rn 3: Tiv-Riv",
+"digits": 1
+},
+{
+"key": "087",
+"name": "RADIO ID",
+"spec": "----------",
+"digits": 0,
+"ro": true
+},
+{
+"key": "088",
+"name": "GM DISPLY",
+"spec": "0: DISTANCE 1: STRENGTH",
+"digits": 1
+},
+{
+"key": "089",
+"name": "DISTANCE",
+"spec": "0: km 1: mile",
+"digits": 1
+},
+{
+"key": "090",
+"name": "AMS TX MODE",
+"spec": "0: AUTO 1: MANUAL 2: DN 3: VW 4: ANALOG",
+"digits": 1
+},
+{
+"key": "091",
+"name": "STANDBY BEEP",
+"spec": "0: OFF 1: ON",
+"digits": 1
+},
+{
+"key": "092",
+"name": "RTTY LCUT FREQ",
+"spec": "00: OFF 01: 100 Hz ~ 19: 1000Hz (50 Hz steps)",
+"digits": 2
+},
+{
+"key": "093",
+"name": "RTTY LCUT SLOPE",
+"spec": "0: 6 dB/oct 1: 18 dB/oct",
+"digits": 1
+},
+{
+"key": "094",
+"name": "RTTY HCUT FREQ",
+"spec": "00: OFF 01: 700 Hz ~ 67: 4000Hz (50 Hz steps)",
+"digits": 2
+},
+{
+"key": "095",
+"name": "RTTY HCUT SLOPE",
+"spec": "0: 6 dB/oct 1: 18 dB/oct",
+"digits": 1
+},
+{
+"key": "096",
+"name": "RTTY SHIFT PORT",
+"spec": "0: SHIFT 1: DTR 2: RTS",
+"digits": 1
+},
+{
+"key": "097",
+"name": "RTTY POLARITY-RX",
+"spec": "0: NORMAL 1: REVERSE",
+"digits": 1
+},
+{
+"key": "098",
+"name": "RTTY POLARITY-TX",
+"spec": "0: NORMAL 1: REVERSE",
+"digits": 1
+},
+{
+"key": "099",
+"name": "RTTY OUT LEVEL",
+"spec": "0 ~ 100 (P2 = 000 ~ 100)",
+"digits": 3
+},
+{
+"key": "100",
+"name": "RTTY SHIFT FREQ",
+"spec": "0: 170 Hz 1: 200 Hz 2: 425 Hz 3: 850 Hz",
+"digits": 1
+},
+{
+"key": "101",
+"name": "RTTY MARK FREQ",
+"spec": "1: 1275 Hz 2: 2125 Hz",
+"digits": 1
+},
+{
+"key": "102",
+"name": "SSB LCUT FREQ",
+"spec": "00: OFF 01: 100 Hz ~ 19: 1000 Hz (50 Hz steps)",
+"digits": 2
+},
+{
+"key": "103",
+"name": "SSB LCUT SLOPE",
+"spec": "0: 6 dB/oct 1: 18 dB/oct",
+"digits": 1
+},
+{
+"key": "104",
+"name": "SSB HCUT FREQ",
+"spec": "00: OFF 01: 700 Hz ~ 67: 4000 Hz (50 Hz steps)",
+"digits": 2
+},
+{
+"key": "105",
+"name": "SSB HCUT SLOPE",
+"spec": "0: 6 dB/oct 1: 18 dB/oct",
+"digits": 1
+},
+{
+"key": "106",
+"name": "SSB MIC SELECT",
+"spec": "0: MIC 1: REAR",
+"digits": 1
+},
+{
+"key": "107",
+"name": "SSB OUT LEVEL",
+"spec": "0 ~ 100 (P2 = 000 ~ 100)",
+"digits": 3
+},
+{
+"key": "108",
+"name": "SSB PTT SELECT",
+"spec": "0: DAKY 1: RTS 2: DTR",
+"digits": 1
+},
+{
+"key": "109",
+"name": "SSB PORT SELECT",
+"spec": "0: DATA 1: USB",
+"digits": 1
+},
+{
+"key": "110",
+"name": "SSB TX BPF",
+"spec": "0: 50 ~ 3000 1: 100 ~ 2900 2: 200 ~ 2800 3: 300 ~ 2700 4: 400 ~ 2600",
+"digits": 1
+},
+{
+"key": "111",
+"name": "APF WIDTH",
+"spec": "0: NARROW 1: MEDIUM 2: WIDE",
+"digits": 1
+},
+{
+"key": "112",
+"name": "CONTOUR LEVEL",
+"spec": "–40 ~ 0 ~ +20 (P2 = –40 ~ –00 or +00 ~ +20)",
+"digits": 3
+},
+{
+"key": "113",
+"name": "CONTOUR WIDTH",
+"spec": "01 ~ 11",
+"digits": 2
+},
+{
+"key": "114",
+"name": "IF NOTCH WIDTH",
+"spec": "0: NARROW 1: WIDE",
+"digits": 1
+},
+{
+"key": "115",
+"name": "SCP DISPLAY MODE",
+"spec": "0: SPECTRUM 1: WATER FALL",
+"digits": 1
+},
+{
+"key": "116",
+"name": "SCP SPAN FREQ",
+"spec": "03: 50 kHz 04: 100 kHz 05: 200 kHz 06: 500 kHz 07: 1000 kHz",
+"digits": 2
+},
+{
+"key": "117",
+"name": "SPECTRUM COLOR",
+"spec": "0: BLUE 1: GRAY 2: GREEN 3: ORANGE 4: PURPLE 5: RED 6: SKY BLUE",
+"digits": 1
+},
+{
+"key": "118",
+"name": "WATER FALL COLOR",
+"spec": "0: BLUE 1: GRAY 2: GREEN 3: ORANGE 4: PURPLE 5: RED 6: SKY BLUE 7: MULTI",
+"digits": 1
+},
+{
+"key": "119",
+"name": "PRMTRC EQ1 FREQ",
+"spec": "00 : OFF 01: 100 02: 200 03: 300 04: 400 05: 500 06: 600 07: 700 Hz",
+"digits": 2
+},
+{
+"key": "120",
+"name": "PRMTRC EQ1 LEVEL",
+"spec": "–20 ~ 0 ~ +10 (P2 = –20 ~ –00 or +00 ~ +10)",
+"digits": 3
+},
+{
+"key": "121",
+"name": "PRMTRC EQ1 BWTH",
+"spec": "01 ~ 10",
+"digits": 2
+},
+{
+"key": "122",
+"name": "PRMTRC EQ2 FREQ",
+"spec": "00: OFF 01: 700 02: 800 03: 900 04: 1000 05: 1100 06: 1200 07: 1300 08: 1400 09: 1500 Hz",
+"digits": 2
+},
+{
+"key": "123",
+"name": "PRMTRC EQ2 LEVEL",
+"spec": "–20 ~ 0 ~ +10 (P2 = –20 ~ –00 or +00 ~ +10)",
+"digits": 3
+},
+{
+"key": "124",
+"name": "PRMTRC EQ2 BWTH",
+"spec": "01 ~ 10",
+"digits": 2
+},
+{
+"key": "125",
+"name": "PRMTRC EQ3 FREQ",
+"spec": "00 : OFF 01: 1500 02: 1600 03: 1700 04: 1800 05: 1900 06: 2000 ~ 18: 3200 Hz",
+"digits": 2
+},
+{
+"key": "126",
+"name": "PRMTRC EQ3 LEVEL",
+"spec": "–20 ~ 0 ~ +10 (P2 = –20 ~ –00 or +00 ~ +10)",
+"digits": 3
+},
+{
+"key": "127",
+"name": "PRMTRC EQ3 BWTH",
+"spec": "01 ~ 10",
+"digits": 2
+},
+{
+"key": "128",
+"name": "P-PRMTRC EQ1 FREQ",
+"spec": "00 : OFF 01: 100 02: 200 03: 300 04: 400 05: 500 06: 600 07: 700 Hz",
+"digits": 2
+},
+{
+"key": "129",
+"name": "P-PRMTRC EQ1 LEVEL",
+"spec": "–20 ~ 0 ~ +10 (P2 = –20 ~ –00 or +00 ~ +10)",
+"digits": 3
+},
+{
+"key": "130",
+"name": "P-PRMTRC EQ1 BWTH",
+"spec": "01 ~ 10",
+"digits": 2
+},
+{
+"key": "131",
+"name": "P-PRMTRC EQ2 FREQ",
+"spec": "00: OFF 01: 700 02: 800 03: 900 04: 1000 05: 1100 06: 1200 07: 1300 08: 1400 09: 1500 Hz",
+"digits": 2
+},
+{
+"key": "132",
+"name": "P-PRMTRC EQ2 LEVEL",
+"spec": "–20 ~ 0 ~ +10 (P2 = –20 ~ –00 or +00 ~ +10)",
+"digits": 3
+},
+{
+"key": "133",
+"name": "P-PRMTRC EQ2 BWTH",
+"spec": "01 ~ 10",
+"digits": 2
+},
+{
+"key": "134",
+"name": "P-PRMTRC EQ3 FREQ",
+"spec": "00 : OFF 01: 1500 02: 1600 03: 1700 04: 1800 05: 1900 06: 2000 ~ 18: 3200 Hz",
+"digits": 2
+},
+{
+"key": "135",
+"name": "P-PRMTRC EQ3 LEVEL",
+"spec": "–20 ~ 0 ~ +10 (P2 = –20 ~ –00 or +00 ~ +10)",
+"digits": 3
+},
+{
+"key": "136",
+"name": "P-PRMTRC EQ3 BWTH",
+"spec": "01 ~ 10",
+"digits": 2
+},
+{
+"key": "137",
+"name": "HF TX MAX POWER",
+"spec": "5 ~ 100 (P2 = 005 ~ 100)",
+"digits": 3
+},
+{
+"key": "138",
+"name": "50M TX MAX POWER",
+"spec": "5 ~ 100 (P2 = 005 ~ 100)",
+"digits": 3
+},
+{
+"key": "139",
+"name": "144M TX MAX POWER",
+"spec": "5 ~ 50 (P2 = 005 ~ 050)",
+"digits": 3
+},
+{
+"key": "140",
+"name": "430M TX MAX POWER",
+"spec": "5 ~ 50 (P2 = 005 ~ 050)",
+"digits": 3
+},
+{
+"key": "141",
+"name": "TUNER SELECT",
+"spec": "0: OFF 1: INTERNAL 2: EXTERNAL 3: ATAS 4: LAMP",
+"digits": 1
+},
+{
+"key": "142",
+"name": "VOX SELECT",
+"spec": "0: MIC 1: DATA",
+"digits": 1
+},
+{
+"key": "143",
+"name": "VOX GAIN",
+"spec": "000 ~ 100",
+"digits": 3
+},
+{
+"key": "144",
+"name": "VOX DELAY",
+"spec": "30 ~ 3000 msec (P2 = 0030 ~ 3000, 10 msec/step)",
+"digits": 4
+},
+{
+"key": "145",
+"name": "ANTI VOX GAIN",
+"spec": "000 ~ 100",
+"digits": 3
+},
+{
+"key": "146",
+"name": "DATA VOX GAIN",
+"spec": "000 ~ 100",
+"digits": 3
+},
+{
+"key": "147",
+"name": "DATA VOX DELAY",
+"spec": "30 ~ 3000 msec (P2 = 0030 ~ 3000)",
+"digits": 4
+},
+{
+"key": "148",
+"name": "ANTI DVOX GAIN",
+"spec": "000 ~ 100",
+"digits": 3
+},
+{
+"key": "149",
+"name": "EMERGENCY FREQ TX",
+"spec": "0: DISABLE 1: ENABLE",
+"digits": 1
+},
+{
+"key": "150",
+"name": "PRT/WIRES FREQ",
+"spec": "0: MANUAL 1: PRESET",
+"digits": 1
+},
+{
+"key": "151",
+"name": "PRESET FREQUENCY",
+"spec": "00030000 ~ 47000000",
+"digits": 8
+},
+{
+"key": "152",
+"name": "SEARCH SETUP",
+"spec": "0: HISTORY 1: ACTIVITY",
+"digits": 1
+},
+{
+"key": "153",
+"name": "WIRES DG-ID",
+"spec": "00: AUTO 01: DG-ID 01 ~ 99: DG-ID 99",
+"digits": 2
+}
+]

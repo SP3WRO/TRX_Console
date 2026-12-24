@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.TRXRemote" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">#FF1B1D20</item>
+        <item name="android:navigationBarColor">#FF000000</item>
+    </style>
+</resources>
