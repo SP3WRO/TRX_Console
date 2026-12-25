@@ -1,5 +1,9 @@
 # Changelog / Historia zmian
 
+## 2.4.1 – 2026-12-25
+- EN: TRX Remote: listening volume slider, up to 600% with a limiter, on the phone only.
+- PL: TRX Remote: suwak głośności odsłuchu, do 600% z ogranicznikiem, tylko w telefonie.
+
 ## 2.4.0 – 2026-12-25
 - EN: The Windows program connects to a TRX Console server on Linux (search, saved servers, connection at start). New TRX Remote icon, also in the Android 13+ themed style. `trxconsole info` prints the certificate fingerprint.
 - PL: Program na Windows łączy się z serwerem TRX Console na Linuksie (wyszukiwanie, zapisane serwery, łączenie przy starcie). Nowa ikona TRX Remote, także w wersji motywowej Androida 13+. `trxconsole info` wypisuje odcisk certyfikatu.

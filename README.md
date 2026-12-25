@@ -70,9 +70,9 @@ The screenshots were taken with the built-in radio simulator.
 
 | Where | How |
 |---|---|
-| **Windows** | Install [Python 3.11+](https://www.python.org/downloads/) (tick *Add to PATH*), unpack `TRX-Console-2.4.0-Windows.zip` and run `pc\start.bat`. |
-| **Linux server** | Unpack `TRX-Console-2.4.0-Linux.tar.gz`, then `cd TRX-Console-2.4.0-Linux/linux && sudo ./install.sh`. |
-| **Android 8+** | Install `TRX-Remote-2.4.0.apk`, press **SEARCH** and enter the PIN shown by TRX Console. |
+| **Windows** | Install [Python 3.11+](https://www.python.org/downloads/) (tick *Add to PATH*), unpack `TRX-Console-2.4.1-Windows.zip` and run `pc\start.bat`. |
+| **Linux server** | Unpack `TRX-Console-2.4.1-Linux.tar.gz`, then `cd TRX-Console-2.4.1-Linux/linux && sudo ./install.sh`. |
+| **Android 8+** | Install `TRX-Remote-2.4.1.apk`, press **SEARCH** and enter the PIN shown by TRX Console. |
 
 No radio at hand? Choose the port `SIM` and any model to try everything on a simulator.
 
@@ -151,9 +151,9 @@ Zrzuty pochodzą z wbudowanego symulatora radia.
 
 | Gdzie | Jak |
 |---|---|
-| **Windows** | Zainstaluj [Pythona 3.11+](https://www.python.org/downloads/) (zaznacz *Add to PATH*), rozpakuj `TRX-Console-2.4.0-Windows.zip` i uruchom `pc\start.bat`. |
-| **Serwer Linux** | Rozpakuj `TRX-Console-2.4.0-Linux.tar.gz`, potem `cd TRX-Console-2.4.0-Linux/linux && sudo ./install.sh`. |
-| **Android 8+** | Zainstaluj `TRX-Remote-2.4.0.apk`, naciśnij **SZUKAJ** i wpisz PIN z TRX Console. |
+| **Windows** | Zainstaluj [Pythona 3.11+](https://www.python.org/downloads/) (zaznacz *Add to PATH*), rozpakuj `TRX-Console-2.4.1-Windows.zip` i uruchom `pc\start.bat`. |
+| **Serwer Linux** | Rozpakuj `TRX-Console-2.4.1-Linux.tar.gz`, potem `cd TRX-Console-2.4.1-Linux/linux && sudo ./install.sh`. |
+| **Android 8+** | Zainstaluj `TRX-Remote-2.4.1.apk`, naciśnij **SZUKAJ** i wpisz PIN z TRX Console. |
 
 Nie masz radia pod ręką? Wybierz port `SIM` i dowolny model, a sprawdzisz wszystko na symulatorze.
 

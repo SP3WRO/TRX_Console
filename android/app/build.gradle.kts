@@ -12,8 +12,8 @@ android {
         applicationId = "pl.czysty.trxremote"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "2.4.0"
+        versionCode = 9
+        versionName = "2.4.1"
     }
 
     // Stały klucz testowy w projekcie: APK z każdej kolejnej paczki i z Twojego Android Studio

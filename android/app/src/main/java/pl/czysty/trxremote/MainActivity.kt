@@ -25,6 +25,7 @@ class MainActivity : ComponentActivity() {
     val pttOn = MutableStateFlow(false)
     val pttLatched = MutableStateFlow(false)
     val audioOn = MutableStateFlow(true)
+    val rxVolume = MutableStateFlow(100)          // głośność odsłuchu w telefonie, %
     val txAllowed = MutableStateFlow(false)
     val stepFlow = MutableStateFlow(1000L)
     val micLevel = MutableStateFlow(0f)
@@ -81,6 +82,7 @@ class MainActivity : ComponentActivity() {
         stepFlow.value = prefs.getLong("step", 1000L)
         txAllowed.value = prefs.getBoolean("tx_allowed", false)
         player.enabled = audioOn.value
+        setRxVolume(prefs.getInt("rx_volume", 100))
         player.start()
         setContent { TrxApp(this) }
     }
@@ -111,6 +113,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private var wanted = false
+    /** Głośność odsłuchu tylko w tym telefonie: radio, PC i WSJT-X zostają bez zmian. */
+    fun setRxVolume(percent: Int, save: Boolean = false) {
+        val v = percent.coerceIn(0, (RxGain.MAX * 100).toInt())
+        rxVolume.value = v
+        player.volume = v / 100f
+        if (save) prefs.edit().putInt("rx_volume", v).apply()
+    }
+
     private fun syncService() = ListenService.set(this, wanted && background.value && audioOn.value)
 
     override fun onStart() { super.onStart(); if (wanted) client.setFft(true) }

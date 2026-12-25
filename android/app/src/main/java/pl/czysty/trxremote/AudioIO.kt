@@ -9,13 +9,37 @@ import android.media.MediaRecorder
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 
+/**
+ * Głośność odsłuchu z podbiciem i ogranicznikiem. Gdy wzmocniony sygnał przekroczyłby zakres, wzmocnienie natychmiast
+ * spada i wraca w ok. 0,25 s, więc silna stacja jest głośna, ale nie obcięta.
+ */
+class RxGain(rate: Int = 12000) {
+    private val release = Math.exp(-1.0 / (0.25 * rate)).toFloat()
+    private var env = 0f
+
+    fun process(s: ShortArray, gain: Float) {
+        if (gain <= 1f && env <= CEIL) {                 // bez podbicia nie ma czego ograniczać
+            if (gain != 1f) for (i in s.indices) s[i] = (s[i] * gain).toInt().toShort()
+            return
+        }
+        for (i in s.indices) {
+            val x = s[i] * gain
+            env = maxOf(kotlin.math.abs(x), env * release)
+            s[i] = (if (env > CEIL) x * CEIL / env else x).toInt().coerceIn(-32768, 32767).toShort()
+        }
+    }
+
+    companion object { const val CEIL = 30000f; const val MAX = 6f }
+}
+
 /** Odtwarzanie audio RX (PCM16 12 kHz) z buforem na wahania Wi-Fi. */
 class RxPlayer {
     private val rate = 12000
     private val q = ArrayBlockingQueue<ShortArray>(64)
     @Volatile var enabled = false
     @Volatile var muted = false          // wyciszenie podczas nadawania (bez sprzężenia)
-    @Volatile var volume = 1.0f
+    @Volatile var volume = 1.0f          // 0..RxGain.MAX, tylko w telefonie
+    private val rxGain = RxGain(rate)
     private var thread: Thread? = null
     @Volatile private var running = false
 
@@ -72,7 +96,7 @@ class RxPlayer {
                     track.write(silence, 0, minOf(silence.size, s.size))
                     continue
                 }
-                if (volume != 1.0f) for (i in s.indices) s[i] = (s[i] * volume).toInt().coerceIn(-32768, 32767).toShort()
+                rxGain.process(s, volume)
                 track.write(s, 0, s.size)
             }
         } catch (_: InterruptedException) {

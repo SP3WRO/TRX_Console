@@ -99,7 +99,7 @@ Program sam szuka karty *USB AUDIO CODEC* radia; inną wybierzesz w *Ustawienia 
 1. Na PC: *Ustawienia → Zdalny dostęp* → włącz, zanotuj **PIN**, kliknij *Zezwól w Zaporze Windows*.
 2. W telefonie: zainstaluj APK (Android zapyta o zgodę na instalację z tego źródła), naciśnij **SZUKAJ**, wpisz PIN i naciśnij **POŁĄCZ**.
 
-Wyświetlacz z częstotliwością i waterfallem zostaje u góry, a przyciski przewijają się pod nim. Radio nastroisz, przeciągając częstotliwość, strzałkami, wpisując ją albo dotykając widma RF. Przytrzymanie **PTT** nadaje, a **HOLD** je zatrzaskuje. Za pierwszym razem aplikacja prosi o zgodę na nadawanie.
+Wyświetlacz z częstotliwością i waterfallem zostaje u góry, a przyciski przewijają się pod nim. Radio nastroisz, przeciągając częstotliwość, strzałkami, wpisując ją albo dotykając widma RF. Suwak **VOL** (*Odsłuch w telefonie*) ustawia głośność radia w tym telefonie, do 600%, z ogranicznikiem dla silnych sygnałów; niczego nie zmienia w radiu ani na PC. Przytrzymanie **PTT** nadaje, a **HOLD** je zatrzaskuje. Za pierwszym razem aplikacja prosi o zgodę na nadawanie.
 
 **Bezpieczeństwo:** telefon musi podać PIN i być w sieci lokalnej. Nie zmieni ustawień programu, menu radia ani pamięci. PTT zwalnia się 1,5 s po utracie łączności, po wyjściu z aplikacji i po przekroczeniu limitu czasu. Nadawanie z telefonu można wyłączyć na PC.
 
@@ -110,8 +110,8 @@ Podłącz radio przez USB do komputera z Linuksem bez monitora, np. Raspberry Pi
 **Wymagania:** Debian 11+, Ubuntu 22.04+ albo Raspberry Pi OS (Bullseye lub nowszy), Python 3.9+, systemd, internet podczas instalacji. Instalator był sprawdzany na Ubuntu 24.04.
 
 ```
-tar xzf TRX-Console-2.4.0-Linux.tar.gz
-cd TRX-Console-2.4.0-Linux/linux
+tar xzf TRX-Console-2.4.1-Linux.tar.gz
+cd TRX-Console-2.4.1-Linux/linux
 sudo ./install.sh
 ```
 

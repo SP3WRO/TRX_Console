@@ -412,6 +412,7 @@ fun Controls(a: MainActivity, st: Map<String, Any?>, p: Profile, modifier: Modif
             Triple("nr_level", "DNR", p.level("nr_level", 1f, 15f)), Triple("width", "WIDTH", p.level("width", 0f, 23f)),
             Triple("shift", "SHIFT", -p.capInt("shift_max", 1200).toFloat() to p.capInt("shift_max", 1200).toFloat()),
         ).filter { p.cap(it.first) && !p.offline }
+        item { ListenPanel(a) }
         if (levels.isNotEmpty()) item {
             Panel {
                 Label(tr("POZIOMY", "LEVELS"))
@@ -898,6 +899,28 @@ fun CycleButton(label: String, value: String?, options: List<String>, modifier: 
             val i = options.indexOf(value)
             onPick(options[(i + 1).mod(options.size)])
         }
+    }
+}
+
+/** Głośność odsłuchu w telefonie, z podbiciem ponad 100%. Działa także bez połączonego radia. */
+@Composable
+fun ListenPanel(a: MainActivity) {
+    val on by a.audioOn.collectAsState()
+    val v by a.rxVolume.collectAsState()
+    if (!on) return
+    Panel {
+        Label(tr("ODSŁUCH W TELEFONIE", "PHONE LISTENING VOLUME"))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("VOL", color = C.cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(50.dp))
+            Slider(value = v.toFloat(), valueRange = 0f..RxGain.MAX * 100, modifier = Modifier.weight(1f),
+                colors = SliderDefaults.colors(thumbColor = C.cyan2, activeTrackColor = C.cyan, inactiveTrackColor = Color(0xFF0B0D10)),
+                onValueChange = { a.setRxVolume((it / 10).roundToInt() * 10) },
+                onValueChangeFinished = { a.setRxVolume(a.rxVolume.value, save = true) })
+            Text("$v%", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.End, modifier = Modifier.width(44.dp))
+        }
+        Text(tr("Tylko w tym telefonie. Powyżej 100% wzmacnia cichy sygnał; poziomy w radiu i na PC się nie zmieniają.",
+            "On this phone only. Above 100% it boosts a quiet signal; radio and PC levels stay unchanged."), color = C.grey, fontSize = 11.sp)
     }
 }
 

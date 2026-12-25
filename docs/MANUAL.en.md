@@ -111,7 +111,7 @@ To transmit audio from the PC or phone, the radio must take its modulation from 
 1. On the PC: *Settings → Remote access* → enable, note the **PIN**, click *Allow in Windows Firewall*.
 2. On the phone: install the APK (Android asks for permission to install from this source), press **SEARCH**, enter the PIN, press **CONNECT**.
 
-The display with the frequency and waterfall stays at the top while the controls scroll below. Tune by dragging the frequency, with the arrow buttons, by typing, or by tapping the RF spectrum. Hold **PTT** to transmit; **HOLD** latches it. The first time, the app asks for consent to transmit.
+The display with the frequency and waterfall stays at the top while the controls scroll below. Tune by dragging the frequency, with the arrow buttons, by typing, or by tapping the RF spectrum. **VOL** under *Phone listening volume* sets how loud you hear the radio on this phone, up to 600% with a limiter for strong signals; it changes nothing in the radio or on the PC. Hold **PTT** to transmit; **HOLD** latches it. The first time, the app asks for consent to transmit.
 
 **Safety:** the phone needs the PIN and must be in the local network. It cannot change the program's settings, the radio menu or memories. PTT is released 1.5 s after the connection is lost, when you leave the app, and when the time limit runs out. Transmitting from the phone can be disabled on the PC.
 
@@ -122,8 +122,8 @@ Connect the radio over USB to a Linux computer without a monitor, for example a 
 **Requirements:** Debian 11+, Ubuntu 22.04+ or Raspberry Pi OS (Bullseye or newer), Python 3.9+, systemd, internet access during installation. The installer was tested on Ubuntu 24.04.
 
 ```
-tar xzf TRX-Console-2.4.0-Linux.tar.gz
-cd TRX-Console-2.4.0-Linux/linux
+tar xzf TRX-Console-2.4.1-Linux.tar.gz
+cd TRX-Console-2.4.1-Linux/linux
 sudo ./install.sh
 ```
 

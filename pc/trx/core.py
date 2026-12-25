@@ -27,7 +27,7 @@ from .voicecq import VoiceCQ
 from .wsjtx import start_wsjtx
 
 log = logging.getLogger("core")
-VERSION = "2.4.0"
+VERSION = "2.4.1"
 
 LOCAL_ONLY = {"connect", "disconnect", "settings_set", "cat_raw", "audio_start", "audio_stop",
               "voice_delete", "voice_name", "remote_pin_new", "cluster_cmd", "cat_overrides",
