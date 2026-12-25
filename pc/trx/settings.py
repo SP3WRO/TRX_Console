@@ -44,6 +44,7 @@ DEFAULTS = {
     "mic_gain": 100, "remote_prep_backup": {},
     "civ_addr": "", "ptt_line": "cat",
     "lang": "", "server_mode": False, "https_port": 7843, "admin_pw": "",
+    "link_servers": [], "link_auto": "",
 }
 
 

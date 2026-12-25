@@ -17,6 +17,7 @@
   <div class="chip small" id="chipCluster" title="DX Cluster">Cluster —</div>
   <div class="spacer"></div>
   <div class="clock"><span id="clkLocal">--:--</span><small>LOC</small><span id="clkUtc">--:--</span><small>UTC</small></div>
+  <button class="radiobtn na" id="btnLink" title="Połącz się z serwerem Linux">SERWER ▸</button>
   <button class="radiobtn" id="btnRadio" title="Wszystkie funkcje radia, pamięci, menu, zegar">RADIO ▸</button>
   <button class="mini lang" id="btnLang" title="Zmień język / Change language">EN</button>
   <button class="icon" id="btnSettings" title="Ustawienia">⚙</button>
@@ -218,7 +219,7 @@
     <div class="mbody">
       <nav class="stabs">
         <button data-st="conn" class="on">Radio</button><button data-st="audio">Audio</button><button data-st="remote">Zdalny dostęp</button>
-        <button data-st="names">Przemienniki</button><button data-st="integr">WSJT-X / rigctld</button><button data-st="clus">DX Cluster</button><button data-st="kbd">Klawiatura</button><button data-st="server" class="na" id="stServer">Serwer</button>
+        <button data-st="link" id="stLink">Serwer Linux</button><button data-st="names">Przemienniki</button><button data-st="integr">WSJT-X / rigctld</button><button data-st="clus">DX Cluster</button><button data-st="kbd">Klawiatura</button><button data-st="server" class="na" id="stServer">Serwer</button>
       </nav>
       <div class="spage on" id="st-conn">
         <label>Port COM <select id="sPort"></select> <button id="sRefresh">↻</button></label>
@@ -264,6 +265,17 @@
           <div class="row gap"><button id="fwCheck">Sprawdź</button><button id="fwFix" class="primary">Zezwól w Zaporze Windows</button></div>
           <p class="muted small" id="fwInfo"></p></div>
         <p class="muted small">Tylko sieć lokalna: połączenia spoza LAN są odrzucane. Nie przekierowuj tego portu na routerze. „Zezwól w Zaporze Windows” dodaje reguły dla TCP <span class="pport">7800</span> i UDP 7399 tylko z podsieci lokalnej (działa też, gdy Windows uznał Wi-Fi za publiczną) i usuwa blokadę, jeśli kiedyś kliknięto „Anuluj” w okienku Zapory. Windows poprosi o uprawnienia administratora.</p>
+      </div>
+      <div class="spage" id="st-link">
+        <p class="muted small">Radio może stać przy komputerze z Linuksem (np. Raspberry Pi) z serwerem TRX Console. Połącz się z nim, a ten program pokaże jego panel, z odsłuchem i mikrofonem tego komputera.</p>
+        <div class="row gap"><button id="lkFind">Szukaj w sieci</button><span id="lkState" class="small" role="status"></span></div>
+        <div id="lkFound" class="lklist"></div>
+        <label>Adres serwera <input id="lkAddr" size="26" placeholder="np. 192.168.1.20" spellcheck="false" autocomplete="off"></label>
+        <div class="row gap"><button id="lkOpen" class="primary">Połącz z serwerem</button></div>
+        <h3 id="lkSavedH">Zapisane serwery</h3>
+        <div id="lkSaved" class="lklist"></div>
+        <label>Łącz z tym serwerem po uruchomieniu programu: <select id="lkAuto"></select></label>
+        <p class="muted small">Spoza domu użyj VPN do swojej sieci, np. WireGuard.</p>
       </div>
       <div class="spage" id="st-names">
         <label>Twój lokator <input id="sLocator" maxlength="8" size="9" placeholder="np. JO82ER" style="text-transform:uppercase" spellcheck="false"></label>

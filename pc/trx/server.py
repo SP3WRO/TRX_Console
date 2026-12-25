@@ -334,4 +334,6 @@ class Discovery(asyncio.DatagramProtocol):
         if data.strip() == b"TRXCONSOLE?" and is_lan(addr[0]):
             info = {"app": "TRXConsole", "name": self.core.station_name(), "port": self.core.settings["http_port"],
                     "model": self.core.cat.model or ""}
+            if self.core.settings.get("server_mode"):
+                info.update(server=True, https_port=int(self.core.settings["https_port"]))
             self.t.sendto(json.dumps(info).encode(), addr)

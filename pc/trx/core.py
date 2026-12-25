@@ -17,7 +17,7 @@ from . import catalog, menudefs
 from .tools import RadioTools, ToolError, import_csv, export_csv
 from .iktools import EngineTools
 from .ikbase import CatError as IkError
-from . import repeaters, firewall, i18n, webauth
+from . import repeaters, firewall, i18n, remote_link, webauth
 from .cluster import Cluster
 from .names import StationNames
 from .rigctld import RigctldServer
@@ -27,13 +27,13 @@ from .voicecq import VoiceCQ
 from .wsjtx import start_wsjtx
 
 log = logging.getLogger("core")
-VERSION = "2.3.1"
+VERSION = "2.4.0"
 
 LOCAL_ONLY = {"connect", "disconnect", "settings_set", "cat_raw", "audio_start", "audio_stop",
               "voice_delete", "voice_name", "remote_pin_new", "cluster_cmd", "cat_overrides",
               "menu_write", "menu_restore", "mem_write", "mycall_write", "cat_item_set", "rpt_offset_set",
               "mem_import_csv", "mem_export_csv", "rpt_fetch", "rpt_load", "rpt_send", "firewall_check",
-              "firewall_fix", "admin_pw_set", "freq_name", "remote_plan", "remote_apply", "remote_restore", "rpt_check"}
+              "firewall_fix", "admin_pw_set", "link_search", "link_open", "link_forget", "freq_name", "remote_plan", "remote_apply", "remote_restore", "rpt_check"}
 # z telefonu niedostępne, gdy wyłączono "Pozwól nadawać z telefonu"
 REMOTE_TX = {"voice_tx", "beacon_start"}
 # polecenia przestrajające - wstrzymane, gdy program zapisuje pamięci radia
@@ -75,6 +75,7 @@ class Core:
         self.http = HttpServer(self, webroot)
         self.https = None               # panel administratora (tryb serwera)
         self.sessions = webauth.Sessions()
+        self.link = remote_link.Link(self)      # panel serwera Linux w oknie programu
         self._webroot = webroot
         self.rigctld = None
         self.wsjtx = None
@@ -699,6 +700,8 @@ class Core:
             return None
         if cmd == "settings_set":
             return await self._settings_set(m.get("settings") or {})
+        if cmd in ("link_search", "link_open", "link_forget"):
+            return await remote_link.handle(self, c, m)
         if cmd == "remote_pin_new":
             s["remote_pin"] = "%06d" % secrets.randbelow(1000000)
             s.save()
@@ -890,7 +893,7 @@ class Core:
     async def _settings_set(self, new):
         s = self.settings
         old = dict(s)
-        allowed = set(s.keys()) - {"memories", "band_mem", "freq_names", "remote_prep_backup", "remote_pin", "admin_pw", "server_mode",
+        allowed = set(s.keys()) - {"memories", "band_mem", "freq_names", "remote_prep_backup", "remote_pin", "admin_pw", "server_mode", "link_servers",
                                  "https_port"}
         for k, v in new.items():
             if k in allowed:
@@ -965,7 +968,7 @@ class Core:
         self.audio.stop()
         self.cat.disconnect()
         self.settings.save()
-        for h in (self.http, self.https):
+        for h in (self.http, self.https, self.link):
             if h:
                 await h.stop()
 

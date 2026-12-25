@@ -22,21 +22,25 @@ function connectWS() {
       case "welcome":
         myId = m.id; S = m.state || {}; P = m.profile; spots = m.spots || []; voice = m.voice || [];
         if (m.settings) SET = m.settings;
-        isServer = !!m.server; appVersion = m.version || ""; $("#stServer").classList.toggle("na", !isServer);
+        isServer = !!m.server; appVersion = m.version || ""; $("#stServer").classList.toggle("na", !isServer); $("#stLink").classList.toggle("na", isServer);
         if (!isServer && SET.lang !== LANG) cmd("settings_set", {settings: {lang: LANG}});
         if (m.ports) ports = m.ports;
         if (m.audio_devices) audioDevices = m.audio_devices;
         if (m.models) MODELS = m.models;
-        buildProfile(); renderAll(); renderSpots(); renderVoice(); fillSettings();
+        buildProfile(); renderAll(); renderSpots(); renderVoice(); fillSettings(); linkAuto();
         break;
       case "state": Object.assign(S, m.s); renderPartial(m.s); break;
       case "profile": P = m.profile; buildProfile(); renderAll(); break;
       case "spot": spots.unshift(m.spot); spots = spots.slice(0, 150); renderSpots(); break;
       case "voice": voice = m.voice; renderVoice(); break;
-      case "settings": SET = m.settings; fillSettings(); break;
+      case "settings": SET = m.settings; fillSettings(); renderLinks(); break;
       case "ports": ports = m.ports; audioDevices = m.audio_devices; fillSettings(); break;
       case "error": toast(m.msg); break;
       case "relogin": location.reload(); break;
+      case "link_list": linkFound(m.raw); break;
+      case "link_fail": linkState(m.msg, true); toast(m.msg); break;
+      case "link_ask": linkAsk(m); break;
+      case "link": location.href = m.url; break;
       case "ptt_refused": pttDrop(); break;
       case "cat_raw": termLine("» " + m.q, "tx"); termLine("« " + m.r, "rx"); break;
       case "tool": toolReply(m); break;
@@ -909,6 +913,54 @@ $("#chUp").onclick = () => tool("cat_item_set", {id: "chu"});
 $("#chDn").onclick = () => tool("cat_item_set", {id: "chd"});
 
 $("#chipModel").onclick = showLimits;
+/* ================================================================ serwer Linux (z programu na PC) */
+let linkName = "", linkTried = false;
+function linkState(t, bad = false) { const e = $("#lkState"); e.textContent = t; e.className = "small" + (bad ? " bad" : ""); }
+function linkOpen(addr, name = "", trust = "") { linkName = name; linkState(EN ? "Connecting to the server…" : "Łączenie z serwerem…"); toast(EN ? "Connecting to the server…" : "Łączenie z serwerem…", true); cmd("link_open", {addr, name, trust}); }
+function linkRow(x, saved) {
+  const d = document.createElement("div"), a = x.host + ":" + x.port;
+  const n = document.createElement("span"); n.innerHTML = `<b>${esc(x.name || x.host)}</b> <small class="muted">${esc([a, x.model].filter(Boolean).join(" · "))}</small>`; d.append(n);
+  const o = document.createElement("button"); o.className = "primary"; o.textContent = EN ? "Connect" : "Połącz"; o.onclick = () => linkOpen(a, x.name); d.append(o);
+  if (saved) { const f = document.createElement("button"); f.textContent = EN ? "Forget" : "Usuń z listy"; f.onclick = () => cmd("link_forget", {host: x.host, port: x.port}); d.append(f); }
+  return d;
+}
+function linkFound(list) {
+  $("#lkFound").replaceChildren(...list.map(x => linkRow(x, false)));
+  linkState(list.length ? "" : (EN ? "No server found. Enter its address below." : "Nie znaleziono serwera. Wpisz jego adres poniżej."));
+}
+function renderLinks() {
+  const l = isServer ? [] : SET.link_servers || [];
+  $("#btnLink").classList.toggle("na", !l.length);
+  $("#lkSaved").replaceChildren(...l.map(x => linkRow(x, true))); $("#lkSavedH").classList.toggle("na", !l.length); $("#lkAuto").parentNode.classList.toggle("na", !l.length);
+  $("#lkAuto").innerHTML = `<option value="">${EN ? "do not connect" : "nie łącz sam"}</option>` + l.map(x => `<option value="${esc(x.host + ":" + x.port)}">${esc(x.name)}</option>`).join("");
+  $("#lkAuto").value = SET.link_auto || "";
+}
+function linkAsk(m) {
+  const t = m.changed
+    ? (EN ? `WARNING: the certificate of ${m.host} has changed. This is normal only after the server was reinstalled.` : `UWAGA: certyfikat serwera ${m.host} się zmienił. To normalne tylko po ponownej instalacji serwera.`)
+    : (EN ? `First connection to ${m.host}.` : `Pierwsze połączenie z ${m.host}.`);
+  const q = EN ? "Certificate fingerprint (compare with “sudo trxconsole info” on the server):" : "Odcisk certyfikatu (porównaj z „sudo trxconsole info” na serwerze):";
+  if (confirm(`${t}\n\n${q}\n\n${m.x}\n\n${EN ? "Connect and remember it?" : "Połączyć i zapamiętać go?"}`)) linkOpen(m.host + ":" + m.port, linkName, m.fp);
+  else linkState("");
+}
+function linkAuto() {
+  renderLinks();
+  if (isServer || linkTried) return;
+  linkTried = true;
+  if (location.hash === "#local") { history.replaceState(null, "", location.pathname); return; }      // powrót z serwera
+  const x = (SET.link_servers || []).find(x => x.host + ":" + x.port === SET.link_auto);
+  if (x) linkOpen(SET.link_auto, x.name);
+}
+$("#lkFind").onclick = () => { linkState(EN ? "Searching…" : "Szukam…"); $("#lkFound").replaceChildren(); cmd("link_search"); };
+$("#lkOpen").onclick = () => linkOpen($("#lkAddr").value);
+$("#lkAddr").onkeydown = e => { if (e.key === "Enter") $("#lkOpen").click(); };
+$("#lkAuto").onchange = e => cmd("settings_set", {settings: {link_auto: e.target.value}});
+$("#btnLink").onclick = () => {
+  const l = SET.link_servers || [];
+  if (l.length === 1) linkOpen(l[0].host + ":" + l[0].port, l[0].name);
+  else { $("#btnSettings").click(); $("[data-st=link]").click(); }
+};
+
 /* język, manifest, konto serwera */
 $("#btnLang").textContent = EN ? "PL" : "EN";
 $("#btnLang").onclick = () => setLang(EN ? "pl" : "en");

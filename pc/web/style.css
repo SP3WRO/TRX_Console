@@ -310,3 +310,10 @@ body.login .brand{justify-content:center}
 @media (max-width:1330px){#top .brand .by{display:none}}
 @media (max-width:1500px){#chipConn span{max-width:26ch} .chip{padding:3px 7px}}
 @media (max-width:1250px){#chipConn span{max-width:16ch}}
+
+/* ---- lista serwerów ---- */
+.lklist{display:flex;flex-direction:column;gap:6px}
+.lklist>div{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid #3a3e43;border-radius:6px;background:#0b0d10}
+.lklist>div>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#btnLink{background:linear-gradient(#0f5a4a,#0a3d33)}
+#lkState.bad{color:#ff8a8a}

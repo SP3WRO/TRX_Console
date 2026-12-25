@@ -11,15 +11,17 @@ import argparse
 import asyncio
 import logging
 import logging.handlers
+import hashlib
 import os
 import signal
+import ssl
 import sys
 import threading
 import time
 import webbrowser
 
 from trx.core import Core
-from trx import i18n, webauth
+from trx import i18n, remote_link, webauth
 from trx.settings import Settings, data_dir
 
 NAME = "TRX Console by SP3WRO"
@@ -65,6 +67,11 @@ def show_info(pin=True):
         print("%-28s %s:%s" % (T("Aplikacja TRX Remote:"), a, s["http_port"]))
     if pin:
         print("%-28s %s" % (T("PIN dla telefonu:"), s["remote_pin"]))
+    crt = os.path.join(data_dir(), "server.crt")
+    if os.path.exists(crt):             # do porównania przy pierwszym połączeniu z programu na PC
+        with open(crt) as f:
+            fp = hashlib.sha256(ssl.PEM_cert_to_DER_cert(f.read())).hexdigest()
+        print("%-28s %s" % (T("Odcisk certyfikatu:"), remote_link.fmt_fp(fp)))
     if not s.get("admin_pw"):
         print(T("Hasło administratora nie jest ustawione (--set-password)."))
     return 0

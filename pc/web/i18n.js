@@ -2,12 +2,26 @@
 /* Język panelu. Polski jest w kodzie strony; angielski podstawiamy przy wczytaniu.
    W plikach JS teksty mają postać (EN ? "english" : "polski"). */
 const LANG = (() => {
+  const u = new URLSearchParams(location.search).get("lang");      // program na PC przekazuje swój język serwerowi
+  if (u === "pl" || u === "en") { try { localStorage.setItem("trxLang", u); } catch (e) { /* bez zapamiętania */ } history.replaceState(null, "", location.pathname); return u; }
   try { const s = localStorage.getItem("trxLang"); if (s === "pl" || s === "en") return s; } catch (e) { /* brak dostępu do pamięci przeglądarki */ }
   return (navigator.language || "").toLowerCase().startsWith("pl") ? "pl" : "en";
 })();
 const EN = LANG === "en";
 function setLang(l) { try { localStorage.setItem("trxLang", l); } catch (e) { /* tylko do końca sesji */ } location.reload(); }
 const EN_HTML = {
+ "Serwer Linux": "Linux server",
+ "Radio może stać przy komputerze z Linuksem (np. Raspberry Pi) z serwerem TRX Console. Połącz się z nim, a ten program pokaże jego panel, z odsłuchem i mikrofonem tego komputera.": "The radio can stand next to a Linux computer (for example a Raspberry Pi) running the TRX Console server. Connect to it and this program will show its panel, with this computer's speakers and microphone.",
+ "Szukaj w sieci": "Search the network",
+ "Adres serwera": "Server address",
+ "np. 192.168.1.20": "e.g. 192.168.1.20",
+ "Połącz z serwerem": "Connect to the server",
+ "Zapisane serwery": "Saved servers",
+ "Łącz z tym serwerem po uruchomieniu programu:": "Connect to this server when the program starts:",
+ "nie łącz sam": "do not connect",
+ "Połącz się z serwerem Linux": "Connect to a Linux server",
+ "SERWER ▸": "SERVER ▸",
+ "Spoza domu użyj VPN do swojej sieci, np. WireGuard.": "From outside your home use a VPN to your network, for example WireGuard.",
  "Model, protokół i ograniczenia – kliknij": "Model, protocol and limitations – click",
  "Rozłączone": "Disconnected",
  "Klienci zdalni (telefon)": "Remote clients (phone)",

@@ -408,5 +408,16 @@
 "Pasmo MAIN": "MAIN band",
 "Pasmo SUB": "SUB band",
 "Skanowanie START": "Scan START",
-"Skanowanie STOP": "Scan STOP"
+"Skanowanie STOP": "Scan STOP",
+"Podaj adres serwera, np. 192.168.1.20": "Enter the server address, e.g. 192.168.1.20",
+"Certyfikat serwera się zmienił": "The server certificate has changed",
+"Pod tym adresem nie ma serwera TRX Console": "There is no TRX Console server at this address",
+"Serwer nie odpowiada. Sprawdź adres i czy serwer jest włączony (sudo trxconsole status).": "The server is not responding. Check the address and that the server is running (sudo trxconsole status).",
+"To normalne po ponownej instalacji serwera. Jeśli jej nie było, ktoś może podszywać się pod serwer. Wróć i połącz się z nim jeszcze raz w Ustawieniach.": "This is normal after the server has been reinstalled. If it has not, someone may be impersonating the server. Go back and connect to it again in Settings.",
+"Brak połączenia z serwerem": "No connection to the server",
+"Program próbuje ponownie co kilka sekund.": "The program tries again every few seconds.",
+"Wróć do tego komputera": "Back to this computer",
+"Serwer:": "Server:",
+"Ta funkcja działa tylko w programie na PC": "This function works only in the PC program",
+"Odcisk certyfikatu:": "Certificate fingerprint:"
 }
