@@ -110,12 +110,24 @@ Podłącz radio przez USB do komputera z Linuksem bez monitora, np. Raspberry Pi
 **Wymagania:** Debian 11+, Ubuntu 22.04+ albo Raspberry Pi OS (Bullseye lub nowszy), Python 3.9+, systemd, internet podczas instalacji. Instalator był sprawdzany na Ubuntu 24.04.
 
 ```
-tar xzf TRX-Console-2.3.1-Linux.tar.gz
-cd TRX-Console-2.3.1-Linux/linux
+tar xzf TRX-Console-2.4.0-Linux.tar.gz
+cd TRX-Console-2.4.0-Linux/linux
 sudo ./install.sh
 ```
 
 Instalator pyta o hasło administratora, zakłada usługę, która startuje razem z komputerem, i wypisuje adres panelu oraz PIN. Uruchomienie instalatora nowszej wersji aktualizuje program i zachowuje ustawienia.
+
+### Połączenie z programu TRX Console na Windows
+
+1. W programie otwórz *Ustawienia → Serwer Linux* i kliknij *Szukaj w sieci* albo wpisz adres serwera.
+2. Za pierwszym razem program pokaże odcisk certyfikatu. Porównaj go z tym, co wypisuje `sudo trxconsole info`, i zaakceptuj.
+3. Wpisz hasło administratora. Panel serwera otworzy się w oknie programu, z głośnikami i mikrofonem tego komputera.
+
+![Panel serwera w programie na Windows](../Screenshots/pc-server-en.png)
+
+Niebieski pasek pokazuje, który serwer obsługujesz, a *Wróć do tego komputera* wraca do radia podłączonego lokalnie. Przycisk **SERWER** u góry łączy z zapisanym serwerem, a program może się z nim łączyć przy każdym uruchomieniu. Hasło nie jest zapisywane: logowanie jest pamiętane do 12 godzin. Jeśli certyfikat serwera się zmieni, program niczego nie wyśle, także hasła, i zapyta ponownie. Opuszczenie panelu zwalnia PTT.
+
+### Połączenie z przeglądarki
 
 Otwórz `https://ADRES:7843/`. Przeglądarka ostrzeże o nieznanym certyfikacie, bo serwer wystawił go sobie sam: wybierz *Zaawansowane → Przejdź*. Potem w *Ustawienia → Radio* wybierz port `/dev/serial/by-id/…` i model.
 
@@ -137,7 +149,7 @@ Otwórz `https://ADRES:7843/`. Przeglądarka ostrzeże o nieznanym certyfikacie,
 **Gdy coś nie działa**
 - *Port radia jest zajęty:* często winny jest ModemManager: `sudo systemctl disable --now ModemManager`.
 - *Radio nadaje przez chwilę przy łączeniu:* ustaw *USB SEND* na OFF; Linux przy otwieraniu portu na chwilę włącza linie RTS/DTR.
-- `rigctld` i WSJT-X działają na samym serwerze, nie przez sieć.
+- `rigctld` i WSJT-X działają na samym serwerze, nie przez sieć. `rigctld` w programie na Windows zawsze steruje radiem podłączonym do tego komputera.
 
 ## 10. Obsługiwane radia i ograniczenia
 
@@ -165,4 +177,4 @@ docs/      instrukcje
 
 - **Ustawienia:** `%APPDATA%\TRXConsole` na Windows, `~/.trxconsole` na Linuksie, `/var/lib/trxconsole/.trxconsole` na serwerze.
 - **Aplikacja na Androida:** otwórz `android` w Android Studio albo uruchom `./gradlew assembleDebug`. Samodzielnie zbudowany APK ma Twój klucz, więc najpierw odinstaluj wydaną wersję.
-- **Testy** (bez radia), w katalogu `pc`: `python tests/test_ik.py`, `test_nowy_cat.py`, `test_stary_cat.py`, `test_21.py`, a na Linuksie także `test_server.py`.
+- **Testy** (bez radia), w katalogu `pc`: `python tests/test_ik.py`, `test_nowy_cat.py`, `test_stary_cat.py`, `test_21.py`, a na Linuksie także `test_server.py` i `test_link.py`.

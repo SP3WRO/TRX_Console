@@ -122,14 +122,28 @@ Connect the radio over USB to a Linux computer without a monitor, for example a 
 **Requirements:** Debian 11+, Ubuntu 22.04+ or Raspberry Pi OS (Bullseye or newer), Python 3.9+, systemd, internet access during installation. The installer was tested on Ubuntu 24.04.
 
 ```
-tar xzf TRX-Console-2.3.1-Linux.tar.gz
-cd TRX-Console-2.3.1-Linux/linux
+tar xzf TRX-Console-2.4.0-Linux.tar.gz
+cd TRX-Console-2.4.0-Linux/linux
 sudo ./install.sh
 ```
 
 The installer asks for the administrator password, creates a service that starts at boot, and prints the panel address and the PIN. Run a newer version of the installer to update; settings are kept.
 
 ![Login page](../Screenshots/server-login.png)
+
+### Connecting from TRX Console on Windows
+
+![Server settings](../Screenshots/pc-link-en.png)
+
+1. In the Windows program open *Settings → Linux server* and click *Search the network*, or type the server address.
+2. The first time, the program shows the certificate fingerprint. Compare it with the one printed by `sudo trxconsole info` and accept it.
+3. Enter the administrator password. The server's panel opens in the program window, with this computer's speakers and microphone.
+
+![Server panel in the Windows program](../Screenshots/pc-server-en.png)
+
+The blue bar shows which server you are operating; *Back to this computer* returns to the local radio. A **SERVER** button at the top reconnects to a saved server, and the program can connect to it at every start. The password is not stored: the login is remembered for up to 12 hours. If the server's certificate changes, the program sends nothing, not even the password, and asks again. Leaving the panel releases PTT.
+
+### Connecting from a browser
 
 Open `https://ADDRESS:7843/`. The browser warns about an unknown certificate, because the server issued it to itself: choose *Advanced → Proceed*. Then select the port `/dev/serial/by-id/…` and the model in *Settings → Radio*.
 
@@ -151,7 +165,7 @@ Open `https://ADDRESS:7843/`. The browser warns about an unknown certificate, be
 **If something does not work**
 - *The radio port is busy:* often ModemManager: `sudo systemctl disable --now ModemManager`.
 - *The radio transmits for a moment when connecting:* set *USB SEND* to OFF; Linux briefly raises RTS/DTR when it opens a port.
-- `rigctld` and WSJT-X work on the server itself, not over the network.
+- `rigctld` and WSJT-X work on the server itself, not over the network. `rigctld` in the Windows program always controls the radio connected to that computer.
 
 ## 10. Supported radios and limitations
 
@@ -179,4 +193,4 @@ docs/      manuals
 
 - **Settings:** `%APPDATA%\TRXConsole` on Windows, `~/.trxconsole` on Linux, `/var/lib/trxconsole/.trxconsole` for the server.
 - **Android app:** open `android` in Android Studio, or run `./gradlew assembleDebug`. An APK you build yourself is signed with your own key, so uninstall the released app first.
-- **Tests** (no radio needed), in `pc`: `python tests/test_ik.py`, `test_nowy_cat.py`, `test_stary_cat.py`, `test_21.py`, and `test_server.py` on Linux.
+- **Tests** (no radio needed), in `pc`: `python tests/test_ik.py`, `test_nowy_cat.py`, `test_stary_cat.py`, `test_21.py`, and `test_server.py` and `test_link.py` on Linux.

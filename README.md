@@ -1,5 +1,7 @@
 # TRX Console by SP3WRO
 
+<img src="docs/icon/trx-remote-512.png" width="96" align="right" alt="TRX Remote icon">
+
 **[English](#english) · [Polski](#polski)** · [Download / Pobierz](../../releases)
 
 ![TRX Console with an IC-7300 profile](Screenshots/pc-ic7300-en.png)
@@ -7,7 +9,7 @@
 <a id="english"></a>
 ## English
 
-TRX Console controls amateur radio transceivers and receivers over CAT: **33 Yaesu, 73 Icom and 38 Kenwood models**. Run it on Windows, or on a Linux computer next to the radio and operate from a browser. **TRX Remote** is the companion Android app, with receive audio, waterfall and PTT over your home Wi-Fi.
+TRX Console controls amateur radio transceivers and receivers over CAT: **33 Yaesu, 73 Icom and 38 Kenwood models**. Run it on Windows, or on a Linux computer next to the radio and operate it from the Windows program or a browser. **TRX Remote** is the companion Android app, with receive audio, waterfall and PTT over your home Wi-Fi.
 
 You see only what your radio has. Bands, modes, buttons and sliders come from the profile of the connected model, on the PC and on the phone.
 
@@ -53,6 +55,7 @@ TS-990S, TS-890S, TS-590SG, TS-590S, TS-480HX (200 W), TS-480SAT (100 W), TS-200
 |---|---|
 | ![FT-991A panel](Screenshots/pc-ft991a-en.png) Main panel, FT-991A | ![Repeaters](Screenshots/pc-repeaters-en.png) Repeaters by distance |
 | ![Memories](Screenshots/pc-memories-en.png) Radio memories | ![Menu editor](Screenshots/pc-menu-en.png) Yaesu menu editor |
+| ![Linux server in the Windows program](Screenshots/pc-server-en.png) Radio on a Linux server, operated from Windows | ![Connecting to a server](Screenshots/pc-link-en.png) Finding the server in the network |
 | ![All functions](Screenshots/pc-functions-en.png) Every CAT function of the model | ![Model limits](Screenshots/pc-limits-en.png) Known limitations of each model |
 
 <p>
@@ -67,9 +70,9 @@ The screenshots were taken with the built-in radio simulator.
 
 | Where | How |
 |---|---|
-| **Windows** | Install [Python 3.11+](https://www.python.org/downloads/) (tick *Add to PATH*), unpack `TRX-Console-2.3.1-Windows.zip` and run `pc\start.bat`. |
-| **Linux server** | Unpack `TRX-Console-2.3.1-Linux.tar.gz`, then `cd TRX-Console-2.3.1-Linux/linux && sudo ./install.sh`. |
-| **Android 8+** | Install `TRX-Remote-2.3.1.apk`, press **SEARCH** and enter the PIN shown by TRX Console. |
+| **Windows** | Install [Python 3.11+](https://www.python.org/downloads/) (tick *Add to PATH*), unpack `TRX-Console-2.4.0-Windows.zip` and run `pc\start.bat`. |
+| **Linux server** | Unpack `TRX-Console-2.4.0-Linux.tar.gz`, then `cd TRX-Console-2.4.0-Linux/linux && sudo ./install.sh`. |
+| **Android 8+** | Install `TRX-Remote-2.4.0.apk`, press **SEARCH** and enter the PIN shown by TRX Console. |
 
 No radio at hand? Choose the port `SIM` and any model to try everything on a simulator.
 
@@ -90,7 +93,7 @@ Do you own one of these radios? [Fill in a short report](../../issues/new/choose
 <a id="polski"></a>
 ## Polski
 
-TRX Console steruje radiostacjami i odbiornikami przez CAT: **33 modele Yaesu, 73 Icom i 38 Kenwood**. Działa na Windows albo na komputerze z Linuksem stojącym przy radiu, a wtedy obsługujesz je z przeglądarki. **TRX Remote** to aplikacja na Androida z odsłuchem, waterfallem i PTT przez domowe Wi-Fi.
+TRX Console steruje radiostacjami i odbiornikami przez CAT: **33 modele Yaesu, 73 Icom i 38 Kenwood**. Działa na Windows albo na komputerze z Linuksem stojącym przy radiu, a wtedy obsługujesz je z programu na Windows albo z przeglądarki. **TRX Remote** to aplikacja na Androida z odsłuchem, waterfallem i PTT przez domowe Wi-Fi.
 
 Widzisz tylko to, co ma Twoje radio. Pasma, tryby, przyciski i suwaki pochodzą z profilu podłączonego modelu, na PC i w telefonie.
 
@@ -148,9 +151,9 @@ Zrzuty pochodzą z wbudowanego symulatora radia.
 
 | Gdzie | Jak |
 |---|---|
-| **Windows** | Zainstaluj [Pythona 3.11+](https://www.python.org/downloads/) (zaznacz *Add to PATH*), rozpakuj `TRX-Console-2.3.1-Windows.zip` i uruchom `pc\start.bat`. |
-| **Serwer Linux** | Rozpakuj `TRX-Console-2.3.1-Linux.tar.gz`, potem `cd TRX-Console-2.3.1-Linux/linux && sudo ./install.sh`. |
-| **Android 8+** | Zainstaluj `TRX-Remote-2.3.1.apk`, naciśnij **SZUKAJ** i wpisz PIN z TRX Console. |
+| **Windows** | Zainstaluj [Pythona 3.11+](https://www.python.org/downloads/) (zaznacz *Add to PATH*), rozpakuj `TRX-Console-2.4.0-Windows.zip` i uruchom `pc\start.bat`. |
+| **Serwer Linux** | Rozpakuj `TRX-Console-2.4.0-Linux.tar.gz`, potem `cd TRX-Console-2.4.0-Linux/linux && sudo ./install.sh`. |
+| **Android 8+** | Zainstaluj `TRX-Remote-2.4.0.apk`, naciśnij **SZUKAJ** i wpisz PIN z TRX Console. |
 
 Nie masz radia pod ręką? Wybierz port `SIM` i dowolny model, a sprawdzisz wszystko na symulatorze.
 

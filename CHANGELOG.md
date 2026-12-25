@@ -1,5 +1,9 @@
 # Changelog / Historia zmian
 
+## 2.4.0 – 2026-12-25
+- EN: The Windows program connects to a TRX Console server on Linux (search, saved servers, connection at start). New TRX Remote icon, also in the Android 13+ themed style. `trxconsole info` prints the certificate fingerprint.
+- PL: Program na Windows łączy się z serwerem TRX Console na Linuksie (wyszukiwanie, zapisane serwery, łączenie przy starcie). Nowa ikona TRX Remote, także w wersji motywowej Androida 13+. `trxconsole info` wypisuje odcisk certyfikatu.
+
 ## 2.3.1 – 2026-12-25
 - EN: First public release. Fixed: after switching the radio model the frequency could stay blank until it changed; the old waterfall is cleared.
 - PL: Pierwsze publiczne wydanie. Poprawka: po zmianie modelu radia częstotliwość mogła pozostać pusta do pierwszej zmiany; stary waterfall jest czyszczony.
