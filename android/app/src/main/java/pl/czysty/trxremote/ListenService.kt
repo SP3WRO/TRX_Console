@@ -32,7 +32,7 @@ class ListenService : Service() {
         val open = PendingIntent.getActivity(this, 0,
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
         val n: Notification = NotificationCompat.Builder(this, CH)
-            .setSmallIcon(android.R.drawable.ic_lock_silent_mode_off)
+            .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle(tr("TRX Remote – odsłuch radia", "TRX Remote – radio audio"))
             .setContentText(tr("Dotknij, aby wrócić do panelu", "Tap to return to the panel"))
             .setContentIntent(open).setOngoing(true).build()
