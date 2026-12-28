@@ -229,9 +229,15 @@
         <label>Port COM <select id="sPort"></select> <button id="sRefresh">↻</button></label>
         <label>Model <select id="sModel"><option value="auto">Auto (odczyt ID z radia)</option></select></label>
         <label>Prędkość <select id="sBaud"><option value="0">Auto (szuka)</option><option>4800</option><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option><option>230400</option><option>1200</option></select></label>
-        <label>Bity stopu <select id="sStop"><option>1</option><option>2</option></select></label>
         <label id="sCivRow" class="na">Adres CI-V (hex) <input id="sCiv" maxlength="3" size="4" placeholder="fabr." spellcheck="false"> <span class="muted small">puste = adres fabryczny modelu</span></label>
-        <label id="sPttRow" class="na">PTT <select id="sPttLine"><option value="cat">poleceniem CAT</option><option value="rts">linią RTS</option><option value="dtr">linią DTR</option></select></label>
+        <label id="sPttRow">PTT (nadawanie) <select id="sPttLine"><option value="cat">poleceniem CAT</option><option value="rts">linią RTS</option><option value="dtr">linią DTR</option></select></label>
+        <label id="sPttPortRow">Port PTT <select id="sPttPort"></select></label>
+        <details id="sLines"><summary>Linie RTS i DTR, bity stopu – zostaw „auto”, jeżeli radio się łączy</summary>
+          <label>Linia RTS <select id="sRts"><option value="auto">auto (program sprawdzi)</option><option value="on">zawsze włączona</option><option value="off">zawsze wyłączona</option><option value="flow">sterowanie przepływem RTS/CTS</option></select></label>
+          <label>Linia DTR <select id="sDtr"><option value="auto">auto (program sprawdzi)</option><option value="on">zawsze włączona</option><option value="off">zawsze wyłączona</option></select></label>
+          <label>Bity stopu <select id="sStop"><option value="0">auto (wg modelu)</option><option>1</option><option>2</option></select></label>
+          <p class="muted small">Część radiostacji i kabli odpowiada dopiero, gdy komputer włączy linię RTS albo DTR. W innych interfejsach (np. Digirig) ta sama linia włącza nadawanie. Przy „auto” program zaczyna od wyłączonych linii, w razie ciszy próbuje je włączać i zapamiętuje to, co zadziałało.</p>
+        </details>
         <label>Odpytywanie <select id="sPoll"><option value="0.1">co 0,1 s</option><option value="0.15">co 0,15 s</option><option value="0.2">co 0,2 s</option><option value="0.3">co 0,3 s</option><option value="0.5">co 0,5 s</option></select></label>
         <label class="chk"><input type="checkbox" id="sSwrOn"> Ochrona przed wysokim SWR – przerywa nadawanie i blokuje je do potwierdzenia</label>
         <label id="sSwrRow">Przerwij nadawanie przy SWR <select id="sSwr"><option value="2">od 2,0</option><option value="2.5">od 2,5</option><option value="3" selected>od 3,0</option><option value="4">od 4,0</option><option value="5">od 5,0</option></select></label>
@@ -239,11 +245,16 @@
         <label class="chk"><input type="checkbox" id="sReconn"> Łącz ponownie po utracie połączenia (do chwili kliknięcia „Rozłącz”)</label>
         <label class="chk"><input type="checkbox" id="sSideband"> Przyciski pasm ustawiają wstęgę LSB/USB w fonii (DATA i CW zostają bez zmian)</label>
         <label class="chk" id="sAIRow"><input type="checkbox" id="sAI"> Radio samo zgłasza zmiany z panelu (tryb AI) – szybsze odświeżanie</label>
-        <div class="row gap"><button id="sConnect" class="primary">Połącz</button><button id="sDisconnect">Rozłącz</button></div>
+        <div class="row gap"><button id="sConnect" class="primary">Połącz</button><button id="sDisconnect">Rozłącz</button><button id="sTest">Test połączenia</button><button id="sPttTest">Test PTT</button></div>
+        <div class="fwbox na" id="ctBox"><b>Test połączenia z radiem</b> <span id="ctStep" class="muted small"></span>
+          <ul id="ctAdvice" class="small"></ul>
+          <textarea id="ctReport" class="na" readonly rows="9" spellcheck="false"></textarea>
+          <div class="row gap"><button id="ctStop">Przerwij</button><button id="ctUse" class="primary na">Połącz z tymi ustawieniami</button><button id="ctCopy" class="na">Kopiuj raport</button><a id="ctIssue" class="na" target="_blank" rel="noopener">Wyślij raport autorowi (GitHub)</a></div>
+        </div>
         <p class="muted small na" data-hint="auto"><b>Auto</b> rozpoznaje Yaesu z CAT ASCII, Icom (CI-V) i Kenwood; szukanie trwa do kilkunastu sekund, potem program pamięta wynik. Starsze radia, które się nie przedstawiają, wybierz z listy.</p>
         <p class="muted small na" data-hint="Icom">Radio z USB: wybierz jego port COM (przy dwóch portach – ten „A” / CI-V). W radiu: <b>CI-V Address</b> fabryczny, <b>CI-V USB Baud Rate</b> 115200 (potrzebne do widma RF), a w IC-7300 dodatkowo <b>CI-V USB Port: Unlink</b>. <b>USB SEND</b> ustaw na OFF. Starsze modele: interfejs CI-V (CT-17 lub zgodny) i prędkość jak w radiu.</p>
         <p class="muted small na" data-hint="Kenwood">Radio z USB: port „Enhanced”/COM i prędkość taka jak w menu radia (COM albo USB port baud rate). Radia z RS-232 wymagają pełnego kabla z liniami RTS/CTS. Starsze modele potrzebują interfejsu IF-232C (4800 bd, 2 bity stopu).</p>
-        <p class="muted small" data-hint="Yaesu">Wybierz port <b>Enhanced</b> (CP2105, zwykle wyższy numer). Port <code>SIM:…</code> to symulator radia - pozwala sprawdzić program bez radia. CAT RATE w menu radia: FTDX10 domyślnie 38400, FT-991/991A i FT-891 domyślnie 4800 – „Auto” znajdzie prędkość sam.</p>
+        <p class="muted small" data-hint="Yaesu">Radio z USB: wybierz port <b>Enhanced</b> (CP2105, zwykle wyższy numer). Radio z gniazdem RS-232 (FTDX1200, FTDX3000, FT-950, FT-2000…): prosty kabel RS-232, prędkość jak w menu CAT RATE. Port <code>SIM:…</code> to symulator radia - pozwala sprawdzić program bez radia. CAT RATE w menu radia: FTDX10 domyślnie 38400, FT-991/991A i FT-891 domyślnie 4800 – „Auto” znajdzie prędkość sam.</p>
       </div>
       <div class="spage" id="st-audio">
         <label>Wejście (RX z radia) <select id="sIn"></select></label>

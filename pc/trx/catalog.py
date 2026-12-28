@@ -103,8 +103,8 @@ add(id="vg", grp=G, name="Czułość VOX", kind="int", read="VG;", set="VG{v};",
 add(id="av", grp=G, name="ANTI VOX", models=DX10, kind="int", read="AV;", set="AV{v};", w=3, min=1, max=100)
 add(id="vd", grp=G, name="Opóźnienie VOX", models=("FT-991A", "FT-991", "FT-891"), kind="int", read="VD;",
     set="VD{v};", w=4, min=30, max=3000, unit="ms")
-add(id="vd10", grp=G, name="Opóźnienie VOX (kod)", models=DX10, kind="enum", read="VD;", set="VD{v};", w=4,
-    opts=E(*[("%04d" % i, "%d ms" % ([30, 50, 100, 150, 200, 250][i] if i < 6 else 300 + (i - 6) * 100))
+add(id="vd10", grp=G, name="Opóźnienie VOX (kod)", models=DX10, kind="enum", read="VD;", set="VD{v};", w=2, w_auto=True,
+    opts=E(*[("%02d" % i, "%d ms" % ([30, 50, 100, 150, 200, 250][i] if i < 6 else 300 + (i - 6) * 100))
              for i in range(34)]))
 add(id="mx", grp=G, name="MOX (nadawanie nośnej / PTT)", kind="toggle", read="MX;", set="MX{v};", w=1,
     confirm="MOX włącza nadajnik. Na pewno?")
@@ -229,7 +229,116 @@ CAT_BASE = {"FTDX101D": "FTDX10", "FTDX101MP": "FTDX10", "FT-710": "FTDX10", "FT
             "FTDX3000": "FT-991A", "FTDX1200": "FT-991A", "FT-950": "FT-991A", "FT-2000": "FT-991A",
             "FTDX5000": "FT-991A", "FTDX9000": "FT-991A", "FT-450": "FT-991A", "FT-450D": "FT-991A"}
 # pozycje zależne od formatu FM/C4FM/DCS modelu wzorcowego - nie przenosimy
-NO_INHERIT = {"cn991", "dcs", "da", "ss", "ms991", "ms10", "em", "en", "lm", "pb"}
+NO_INHERIT = {"cn991", "dcs", "ss", "ms991", "ms10", "em", "en", "lm", "pb"}
+
+# Różnice modeli względem katalogu wzorcowego: grupa modeli -> {pozycja: zmienione pola}. None = nie ma w tym modelu.
+_F2000 = ("FT-2000", "FTDX5000", "FTDX9000")
+_ALL8 = ("FTDX3000", "FTDX1200", "FT-950", "FT-450", "FT-450D") + _F2000
+_KP50 = dict(max=15, scale=50, offset=6)                # 00 = 300 Hz, co 50 Hz
+_LK47 = dict(ans_map={"4": "0", "5": "1", "6": "0", "7": "1"})
+OVERRIDES = [
+    (_ALL8, {
+        "cn": dict(read="CN0;", ans="CN0", set="CN0{v};", w=2),
+        "cof": dict(read="CO01;", set="CO01{v};", w=2, min=1, max=40, scale=100, unit="Hz"),
+        "apf": dict(name="CONTOUR / APF", kind="enum", read="CO00;", ans="CO00", set="CO00{v};", w=2,
+                    opts=E(("00", "wył."), ("01", "CONTOUR"), ("02", "APF"))),
+        "apff": dict(read="CO02;", ans="CO02", set="CO02{v};", w=2),
+        "pr1": dict(read="", kind="none"), "eu": dict(set="EU001;"),
+        "ct": dict(opts=E((0, "wył."), (1, "CTCSS ENC/DEC (TSQ)"), (2, "CTCSS ENC"))),
+        "fs": dict(), "da": None, "riA": None, "dcs": None}),
+    (("FTDX1200", "FTDX3000"), {
+        "pr1": dict(kind="toggle", read="PR1;", ans="PR1", set="PR1{v};", opts=("1", "2")),
+        "nl": dict(max=100), "mll": dict(min=1), "lk": _LK47, "fs": _LK47,
+        "bpf": dict(max=400),
+        "nb2": dict(), "ri1": dict()}),
+    (("FTDX3000",), {"apff": dict(max=20, offset=-10, scale=25)}),
+    (("FT-950",), {"nl": dict(max=255), "mll": dict(min=1, max=255), "kp": _KP50, "cof": dict(max=30), "apf": None, "apff": None,
+                   "bpf": dict(max=400), "sd": dict(min=0)}),
+    (_F2000, {"nl": dict(max=255), "mll": dict(min=1, max=255), "pl": dict(max=255), "vg": dict(max=255), "apff": None,
+              "bpf": dict(max=400), "sd": dict(min=0, max=5000), "vd": dict(min=0, max=5000)}),
+    (("FT-2000",), {"kp": _KP50}),
+    (("FTDX5000",), {"lk": _LK47, "fs": _LK47, "sd": dict(min=20), "vd": dict(min=20)}),
+    (("FTDX9000",), {"bpf": dict(name="NOTCH (0 = wyłączony)", read="BP0;", ans="BP0", set="BP0{v};", min=0, max=300),
+                     "ml": None, "mll": dict(read="ML;", ans="ML", set="ML{v};", min=0),
+                     **{"pb%d" % i: dict(set="PB%d;" % i) for i in range(6)},
+                     "ft": dict(opts=E((0, "VFO-A"), (1, "VFO-B")), ans_map={})}),
+    (("FT-450", "FT-450D"), {
+        "ft": dict(name="SPLIT", opts=E((0, "wył."), (1, "wł.")), ans_map={}), "mll": None, "vg": dict(max=255),
+        "vd": dict(min=100), "sd": dict(min=0), "bpf": dict(name="Położenie NOTCH", max=399, scale=1, unit=""), "apff": None,
+        "kp": dict(kind="enum", opts=E(("02", "400 Hz"), ("04", "500 Hz"), ("06", "600 Hz"), ("08", "700 Hz"), ("10", "800 Hz"))),
+        "apf": dict(name="CONTOUR", opts=E(("-2", "−12 dB"), ("-1", "−6 dB"), ("00", "wył."), ("01", "+6 dB"), ("02", "+12 dB"))),
+        "cof": dict(name="Położenie CONTOUR", max=32, scale=1, unit=""),
+        "ab": dict(name="VFO widoczne → drugie VFO", set="VV;"),
+        **{"pb%d" % i: dict(set="PB%d;" % i) for i in range(3)}, "pb3": None, "pb4": None, "pb5": None,
+        "km4": None, "km5": None, "ky1": None, "ky2": None, "ky3": None, "ky4": None, "ky5": None, "kyt4": None, "kyt5": None}),
+    (("FTX-1",), dict({
+        "ft": None, "ft10": dict(name="Nadajnik (MAIN / SUB)", opts=E((0, "MAIN"), (1, "SUB")), ans_map={}), "st": None,
+        "vs": dict(name="Wybór strony (MAIN / SUB)", opts=E((0, "MAIN"), (1, "SUB"))),
+        "sc": dict(read="SC0;", ans="SC0", set="SC0{v};"),
+        "nl": dict(name="Poziom NB (0 = wył.)"), "bpf": dict(),
+        "sf0": dict(name="Funkcja pokrętła FUNC", opts=E((1, "SCOPE LEVEL"), (2, "PEAK"), (3, "COLOR"), (4, "CONTRAST"), (5, "DIMMER"),
+                                                         (7, "MIC GAIN"), (8, "PROC LEVEL"), (9, "AMC LEVEL"), ("A", "VOX GAIN"),
+                                                         ("B", "VOX DELAY"), ("D", "RF POWER"), ("E", "MONI LEVEL"), ("F", "CW SPEED"),
+                                                         ("G", "CW PITCH"), ("H", "BK-IN DELAY"))), "sf1": None,
+        "da": dict(multi={"prefix": "DA00", "fields": [["Kontrast", 0, 20, 2], ["Jasność TFT", 0, 20, 2], ["Diody LED", 0, 20, 2]]}),
+        "ss5": dict(opts=E((2, "5 kHz"), (3, "10 kHz"), (4, "20 kHz"), (5, "50 kHz"), (6, "100 kHz"), (7, "200 kHz"), (8, "500 kHz"), (9, "1 MHz"))),
+        "ss6": dict(opts=E((0, "3DSS CENTER"), (1, "3DSS CURSOR"), (2, "3DSS FIX"), (4, "W/F CENTER"), (7, "W/F CURSOR"), ("A", "W/F FIX"))),
+        "ss8": None, "fn": dict(kind="enum", opts=E((0, "wył."), (1, "FINE"), (2, "FAST"))),
+        "os": dict(opts=E((0, "simpleks"), (1, "+ (w górę)"), (2, "− (w dół)"), (3, "ARS (automatycznie)"))),
+        "ct": dict(opts=E((0, "wył."), (1, "CTCSS ENC"), (2, "CTCSS ENC/DEC (TSQ)"), (3, "DCS"), (4, "PR FREQ"), (5, "REV TONE"))),
+        "ri3": None, "ri4": None, "riD": None, "vm": dict(set="VM;", name="VFO → pamięć (VM)"), "fs": None, "qs": None},
+        **{"ky%d" % i: dict(set="KY0%d;" % i) for i in range(1, 6)}, **{"kyt%d" % i: dict(set="KY1%d;" % i) for i in range(1, 6)})),
+    (("FT-710",), dict({
+        "sf0": dict(name="Funkcja pokrętła FUNC", opts=E((1, "SCOPE LEVEL"), (2, "PEAK"), (3, "COLOR"), (4, "CONTRAST"), (5, "DIMMER"),
+                                                         (7, "MIC GAIN"), (8, "PROC LEVEL"), (9, "AMC LEVEL"), ("A", "VOX GAIN"),
+                                                         ("B", "VOX DELAY"), ("C", "ANTI VOX"), ("D", "RF POWER"), ("E", "MONI LEVEL"),
+                                                         ("F", "CW SPEED"), ("G", "CW PITCH"), ("H", "BK-IN DELAY"))),
+        "sf1": dict(name="Funkcja pokrętła STEP/MCH/DSP", opts=E((1, "SHIFT"), (2, "WIDTH"), (3, "NOTCH"), (4, "CONTOUR"), (5, "APF"))),
+        "da": dict(multi={"prefix": "DA00", "fields": [["Kontrast", 0, 20, 2], ["Jasność TFT", 0, 20, 2], ["Diody LED", 0, 20, 2]]}),
+        "ss6": dict(opts=E((0, "3DSS CENTER"), (1, "3DSS CURSOR"), (2, "3DSS FIX"), (3, "W/F CENTER L"), (4, "W/F CENTER N"),
+                           (6, "W/F CURSOR L"), (7, "W/F CURSOR N"), (9, "W/F FIX L"), ("A", "W/F FIX N"))),
+        "fn": dict(kind="enum", opts=E((0, "wył."), (1, "FINE"), (2, "FAST"))),
+        "ri0": dict(), "ri3": None, "ri4": None, "riD": None},
+        **{"ky%d" % i: dict(set="KY0%d;" % i) for i in range(1, 6)}, **{"kyt%d" % i: dict(set="KY1%d;" % i) for i in range(1, 6)})),
+    (("FTDX101D", "FTDX101MP"), {
+        "lk": _LK47, "zi": dict(set="ZI;"), "ss6": None, "ss8": None,
+        "sd10": dict(kind="int", read="SD;", set="SD{v};", w=4, min=30, max=3000, unit="ms"),
+        "sf0": dict(opts=E((1, "CLAR"), (2, "VCT"), (3, "SUB"), (4, "CS"))),
+        "sf1": dict(name="Funkcja pokrętła MULTI", opts=E((0, "RF POWER"), (1, "MONI LEVEL"), (2, "DNR LEVEL"), (3, "NB LEVEL"),
+                                                          (4, "VOX GAIN"), (5, "VOX DELAY"), (6, "ANTI VOX"), (7, "STEP DIAL"),
+                                                          (8, "MEM CH"), (9, "GROUP"), ("A", "R.FIL"), ("B", "SPEED"), ("C", "PEAK"),
+                                                          ("D", "COLOR"), ("E", "LEVEL"))),
+        "rf": dict(opts=E((1, "12 kHz"), (2, "3 kHz"), (3, "1,2 kHz (opcja)"), (4, "600 Hz"), (5, "300 Hz (opcja)")),
+                   ans_map={"6": "1", "7": "2", "8": "3", "9": "4", "A": "5"})}),
+]
+# pozycje, których nie ma w katalogach wzorcowych
+_RF_AUTO = E((0, "AUTO"), (1, "15 kHz"), (2, "6 kHz"), (3, "3 kHz"))
+_RF_NARROW = _RF_AUTO + E((4, "600 Hz"), (5, "300 Hz"))
+EXTRA = [
+    (("FTX-1",), dict(id="dcsx", grp="FM i przemienniki", name="Kod DCS", kind="dcs", read="CN01;", ans="CN01", set="CN01{v};", w=3)),
+    (("FTX-1",), dict(id="gp", grp="Informacje", name="Wyjścia GP OUT A/B/C/D (0/1)", kind="multi", read="GP;", ans="GP",
+                      multi={"prefix": "GP", "fields": [["A", 0, 1, 1], ["B", 0, 1, 1], ["C", 0, 1, 1], ["D", 0, 1, 1]]})),
+    (("FTX-1",), dict(id="fr1", grp="VFO i strojenie", name="Odbiór na dwóch pasmach", kind="enum", read="FR;", ans="FR", set="FR{v};", w=2,
+                      opts=E(("00", "MAIN + SUB"), ("01", "jeden odbiornik")))),
+    (("FTDX1200", "FT-950", "FT-2000"), dict(id="rf8", grp="Odbiór i DSP", name="Filtr ROOFING", kind="enum", read="RF0;", ans="RF0",
+        set="RF0{v};", w=1, opts=_RF_AUTO, ans_map={"4": "0", "5": "0", "6": "0"})),
+    (("FTDX3000", "FTDX5000"), dict(id="rf8", grp="Odbiór i DSP", name="Filtr ROOFING", kind="enum", read="RF0;", ans="RF0",
+        set="RF0{v};", w=1, opts=_RF_NARROW, ans_map={"4": "0", "5": "0", "6": "0", "7": "4", "8": "5", "9": "0", "A": "0"})),
+    (("FTDX1200", "FTDX3000", "FT-950", "FT-2000", "FTDX5000", "FTDX9000"), dict(id="nbw", grp="Odbiór i DSP", name="Noise Blanker",
+        kind="enum", read="NB0;", ans="NB0", set="NB0{v};", w=1, opts=E((0, "wył."), (1, "wł."), (2, "WIDE (długie impulsy)")))),
+    (("FTDX1200", "FT-950"), dict(id="an8", grp="Nadawanie", name="Antena", kind="enum", read="AN0;", ans="AN0", set="AN0{v};", w=1,
+        opts=E((1, "ANT 1"), (2, "ANT 2")))),
+    (("FTDX101D", "FTDX101MP"), dict(id="an8", grp="Nadawanie", name="Antena", kind="enum", read="AN0;", ans="AN0", set="AN0{v};", w=1,
+        opts=E((1, "ANT 1"), (2, "ANT 2"), (3, "ANT 3")))),
+    (("FTDX3000",), dict(id="an8", grp="Nadawanie", name="Antena", kind="enum", read="AN0;", ans="AN0", set="AN0{v};", w=1,
+        opts=E((1, "ANT 1"), (2, "ANT 2"), (3, "ANT 3")))),
+    (("FT-2000",), dict(id="an8", grp="Nadawanie", name="Antena", kind="enum", read="AN0;", ans="AN0", set="AN0{v};", w=1,
+        opts=E((1, "ANT 1"), (2, "ANT 2"), (5, "ANT RX")))),
+    (("FTDX5000", "FTDX9000"), dict(id="an8", grp="Nadawanie", name="Antena", kind="enum", read="AN0;", ans="AN0", set="AN0{v};", w=1,
+        opts=E((1, "ANT 1"), (2, "ANT 2"), (3, "ANT 3"), (4, "ANT 4"), (5, "ANT RX")))),
+    (("FTDX3000", "FTDX1200", "FT-950", "FT-450", "FT-450D", "FT-2000", "FTDX5000"), dict(id="vs8", grp="VFO i strojenie",
+        name="Wybór VFO (VFO-A / VFO-B)", kind="enum", read="VS;", ans="VS", set="VS{v};", w=1, opts=E((0, "VFO-A"), (1, "VFO-B")))),
+]
 
 
 def for_model(model):
@@ -244,7 +353,7 @@ def for_model(model):
             continue
         if real != model:
             cmd = (it.get("read") or it.get("set") or "")[:2]
-            if it["id"] in NO_INHERIT or (cs and cmd and cmd not in cs):
+            if it["id"] in NO_INHERIT:
                 continue
         x = dict(it)
         if "opts_by_model" in x:
@@ -255,10 +364,54 @@ def for_model(model):
             x["set"] = x["set_by_model"].get(model, x.get("set"))
         for k in ("opts_by_model", "multi_by_model", "set_by_model", "models"):
             x.pop(k, None)
+        if not _override(x, real):
+            continue
         if x["kind"] == "toggle" and "opts" not in x:
             x["opts"] = ONOFF
-        out.append(x)
+        if _fits(x, real, cs):
+            out.append(x)
+    for ms, x in EXTRA:
+        if real in ms and _fits(x, real, cs):
+            i = max((n for n, y in enumerate(out) if y["grp"] == x["grp"]), default=len(out) - 1)
+            out.insert(i + 1, dict(x))
     return out
+
+
+def _override(x, model):
+    for ms, ch in OVERRIDES:
+        if model in ms and x["id"] in ch:
+            d = ch[x["id"]]
+            if d is None:
+                x["kind"] = "none"
+            else:
+                if d.get("kind") not in (None, "none", x["kind"]):
+                    x.pop("opts", None)
+                x.update(d)
+    return x["kind"] != "none"
+
+
+def sample_set(x):
+    """Przykładowe polecenie zapisu tej pozycji (do sprawdzenia długości)."""
+    k = x["kind"]
+    if k == "ro" or x.get("set_tpl") or not x.get("set") and k != "multi":
+        return ""
+    if k == "action":
+        return x["set"][:-1]
+    if k == "multi":
+        return x["multi"]["prefix"] + "0" * sum(f[3] for f in x["multi"]["fields"])
+    if k == "text":
+        return x["set"].format(v="TEST")[:-1]
+    v = str(x["opts"][0][0]) if k == "enum" else str(x["opts"][0]) if k == "toggle" else "0" * x["w"]
+    return x["set"].format(v=v)[:-1]
+
+
+def _fits(x, model, cs):
+    """Tylko polecenia, które model ma, i tylko w formacie z jego instrukcji."""
+    from . import rigs
+    for cmd, kind in ((sample_set(x), 0), ((x.get("read") or "").rstrip(";"), 1)):
+        if cmd and (cs and cmd[:2] not in cs or not rigs.format_ok(model, cmd, kind)):
+            return False
+    return True
 
 
 def public(model):

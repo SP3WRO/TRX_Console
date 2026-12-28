@@ -321,3 +321,8 @@ body.login .brand{justify-content:center}
 .lklist>div>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 #btnLink{background:linear-gradient(#0f5a4a,#0a3d33)}
 #lkState.bad{color:#ff8a8a}
+
+#st-conn details{margin:6px 0;border:1px solid #2a3846;border-radius:6px;padding:4px 10px}#st-conn summary{cursor:pointer;color:#9fb2c4;padding:4px 0}
+#ctReport{width:100%;box-sizing:border-box;background:#05080c;color:#b9c9d8;border:1px solid #2a3846;border-radius:4px;font:11px/1.45 Consolas,"DejaVu Sans Mono",monospace;white-space:pre;overflow:auto;margin:6px 0}
+#ctAdvice{margin:6px 0;padding-left:18px}#ctIssue{align-self:center}
+#sLines label{margin-top:6px}

@@ -76,14 +76,17 @@ class _SimCore:
             self.mem[ch] = {"f": f, "md": md, "sh": sh, "ct": ct, "cn": cn, "dcs": 0, "tag": tag, "clar": 0}
 
     def _init_simple(self):
-        S = {}
-        for it in catalog.for_model(self.model):
+        S, self.tails = {}, {}
+        for it in catalog.for_model(self.real):
             if it["kind"] in ("action",) or not it.get("read"):
                 continue
+            tail = (it.get("set") or "").split("{v}")[-1].rstrip(";")
+            if tail and it["kind"] == "enum":
+                self.tails[it["ans"]] = tail                # pola stałe za wartością, np. SS0n0000
             if it["kind"] == "multi":
                 S[it["multi"]["prefix"]] = ("".join(str(f[1]).zfill(f[3]) for f in it["multi"]["fields"]), None)
                 continue
-            if it["id"] in ("lk", "st", "ft", "ft10", "rt", "xt", "cf891", "sc", "vs", "fn", "ks", "os", "ct", "cn",
+            if it["id"] in ("lk", "st", "ft", "ft10", "rt", "xt", "cf891", "sc", "vs", "vs8", "nbw", "dcsx", "fs", "fn", "ks", "os", "ct", "cn",
                             "cn991", "dcs", "id", "is891", "sh891", "pr1", "ms10", "ms991", "bpf", "apf", "cof",
                             "apff"):
                 continue
@@ -202,13 +205,15 @@ class _SimCore:
             return None          # wyłączone radio nic nie odpowiada
         if c == "PS":
             return "PS1;"
+        if c == "AI":
+            return "AI%d;" % self.ai
         if c in ("AI0", "AI1"):
             self.ai = c == "AI1"
             return None
         if c == "ID":
             return "ID%s;" % IDS[self.model]
         if c == "IF":
-            return "IF%s%09d%+05d%d%d%s%d%d00%d;" % (self.cur_ch if self.mem_mode else "000", s["fa"], s["clar"],
+            return "IF%s%09d%+05d%d%d%s%d%d00%d;" % (self.cur_ch if self.mem_mode else "0" * self.p["cmd"]["mem_digits"], s["fa"], s["clar"],
                                                      s["rt"], s["xt"], s["md"], 1 if self.mem_mode else 0,
                                                      s["ct"], s["os"])
         if c == "FA":
@@ -285,7 +290,9 @@ class _SimCore:
                 s["ft"] = 1 if c == "FT3" else 0
                 return None
         if c == "DA":
-            pre = "DA" if self.model == "FT-891" else "DA00"
+            pre = "DA" if "DA" in self.simple else "DA00"
+            if pre not in self.simple:
+                return "?;"
             return "%s%s;" % (pre, self.simple[pre][0])
         if self.model == "FT-891":
             if c == "CF0":
@@ -446,7 +453,7 @@ class _SimCore:
             if not self.p["cmd"]["has_dt"]:
                 return "?;"
             if c in ("DT0", "DT1", "DT2"):
-                if c == "DT2" and self.model != "FT-991A":
+                if c == "DT2" and self.model != "FT-991A" or c == "DT0" and self.real == "FTDX1200":
                     return "?;"
                 if c == "DT1" and hasattr(self, "dt_set"):
                     base, t0 = self.dt_set
@@ -487,10 +494,8 @@ class _SimCore:
                 return None
             return "?;"
         if c in ("ZI", "ZI0") or c in ("QI", "QR", "QS", "BU0", "BD0", "UP", "DN", "CH0", "CH1", "EK", "EU001",
-                                       "ED001", "MB", "BM") or re.fullmatch(r"(KY[1-9A]|LM0[0-5]|PB0[0-5]|EN[01][1-5])", c):
-            if c == "ZI" and self.model == "FTDX10":
-                return "?;"
-            if c == "ZI0" and self.model != "FTDX10":
+                                       "ED001", "MB", "BM") or re.fullmatch(r"(KY[1-9A]|KY[01][0-5]|LM0[0-5]|PB0[0-5]|EN[01][1-5])", c):
+            if c + ";" != self.p["cmd"]["zi"] and c[:2] == "ZI":
                 return "?;"
             return None
         # --- MS, ST, VS, FS, SC, KM, EM i inne proste
@@ -516,9 +521,12 @@ class _SimCore:
             if c.startswith(pre):
                 val = c[len(pre):]
                 cur, w = self.simple[pre]
-                if w is None and pre not in ("DA", "DA00"):
+                t = self.tails.get(pre)
+                if t and val.endswith(t):
+                    val = val[:-len(t)]
+                if w is None and pre not in ("DA", "DA00", "GP"):
                     return "?;"
-                if pre in ("DA", "DA00") and len(val) == len(cur) or w and len(val) == w:
+                if w is None and len(val) == len(cur) or w and len(val) == w:
                     self.simple[pre] = (val, w)
                     return None
         for pre in ("BP01", "CO01", "CO02", "CO03"):
@@ -531,8 +539,12 @@ class _SimCore:
 
 
 class SimSerial(_SimCore):
-    """Symulator konkretnego modelu: polecenia spoza zestawu modelu dostają '?;',
-    formaty różniące się od modelu wzorcowego są przekształcane."""
+    """Symulator konkretnego modelu. Pilnuje formatów z instrukcji CAT (defs/formats.json): polecenie, którego model nie ma
+    albo które ma inną długość niż w instrukcji, dostaje '?;', tak jak w prawdziwym radiu. Polecenia w złym formacie
+    zostają w self.rejected, a odrzucone z innych powodów (tryb, zakres) w self.refused, a odpowiedzi o długości innej niż w instrukcji w self.bad_answers – korzystają z tego testy."""
+
+    # ustawienia portu, których „oczekuje” symulowane radio (testy łączenia): None = każde pasuje
+    need = None
 
     def __init__(self, model="FTDX10"):
         super().__init__(model)
@@ -540,6 +552,14 @@ class SimSerial(_SimCore):
         self.fd = self.p["cmd"]["fa_digits"]
         self.md_ = self.p["cmd"]["mem_digits"]
         self.fam = self.p.get("family")
+        self.fmt = rigs.FORMATS.get(self.real, {})
+        self.rejected, self.refused, self.bad_answers = [], [], []
+        self.lk = {"LK": 0, "FS": 0}
+        self.mem_mode_tone = {}
+        if self.md_ == 5:
+            self.mem = {ch.zfill(5): v for ch, v in self.mem.items()}
+            self.cur_ch = "00001"
+        self.s["nl"] = 0
 
     def _handle(self, c):
         s = self.s
@@ -548,34 +568,89 @@ class SimSerial(_SimCore):
         if c.startswith("ZZS") and c[3:].isdigit():       # tylko symulator: SWR do sprawdzenia ochrony nadajnika, np. ZZS150;
             self.swr_raw = min(255, int(c[3:]))
             return None
+        on = s["ps"]
         if re.match(r"[A-Z]{2}", c) and self.cs and c[:2] not in self.cs:
-            return "?;" if s["ps"] else None
+            self.rejected.append(c)
+            return "?;" if on else None
+        if on and self.fmt and not (rigs.format_ok(self.real, c, 0) or rigs.format_ok(self.real, c, 1)):
+            self.rejected.append(c)
+            return "?;"
+        cp, v = self.p["caps"], c[3:]
+        if len(c) == 4 and (c[:3] == "PA0" and int(v) >= len(cp["ipo"]) or c[:3] == "RA0" and int(v) >= len(cp["att"]) or
+                            c[:3] == "CT0" and int(v) > (5 if self.real == "FTX-1" else 4 if self.real == "FT-991A" else 3 if self.p.get("dcs") else 2)):
+            self.refused.append(c)
+            return "?;"
+        r = self._model(c)
+        if r == "?;" and c[:2] not in ("SH", "IS", "CO", "MR", "MT", "MC", "EX") and rigs.format_ok(self.real, c, 1) and self.fmt.get(c[:2]):
+            n = max(self.fmt[c[:2]][2] or [0])               # odczyt, którego symulator nie odwzorowuje: same zera
+            if n > len(c) and not rigs.format_ok(self.real, c, 0):
+                return c + "0" * (n - len(c)) + ";"
+        if r == "?;":
+            self.refused.append(c)
+        elif r and self.fmt:
+            r = self._pad(c, r)
+            if not rigs.format_ok(self.real, r[:-1], 2):
+                self.bad_answers.append((c, r))
+        return r
+
+    def _pad(self, c, r):
+        """Pola stałe na końcu odpowiedzi (np. BY0 -> BY00)."""
+        want = [x for x in self.fmt.get(r[:2], [[], [], []])[2] if x > 0]
+        if len(want) == 1 and len(r) - 1 < want[0] and r[:2] in ("BY", "RI", "AN", "MS", "RF", "SS", "RM", "PR"):
+            r = r[:-1] + "0" * (want[0] - len(r) + 1) + ";"
+        return r
+
+    def _model(self, c):
+        s, cm = self.s, self.p["cmd"]
         if c == "ID":
             return ("ID%s;" % self.p["ids"][0]) if s["ps"] else None
+        if not s["ps"] or c.startswith("PS"):
+            return super()._handle(c)
         if self.fd == 8:
             m = re.fullmatch(r"F([AB])(\d{8})", c)
             if m:
                 c = "F%s0%s" % (m.group(1), m.group(2))
-            elif re.fullmatch(r"F[AB]\d+", c):
-                return "?;"
+            r = self._fam2000(c)
+            if r is not False:
+                return r
+        if self.real == "FTX-1":
+            r = self._ftx1(c)
+            if r is not False:
+                return r
         # FT-991/991A/891 w FM odrzucają szerokość, przesunięcie IF i kontur (także ustawianie)
-        if self.model in ("FT-991A", "FT-991", "FT-891") and s["ps"] and c[:2] in ("SH", "IS", "CO") \
-                and s.get("md") in ("4", "B", "A", "E", "F"):
+        if self.model in ("FT-991A", "FT-991", "FT-891") and c[:2] in ("SH", "IS", "CO") and s.get("md") in ("4", "B", "A", "E", "F"):
             return "?;"
-        if self.p["cmd"].get("contour_digits") == 2:
+        if cm["contour_digits"] == 2:
             if c == "CO00":
-                return "CO00%02d;" % s["co"] if s["ps"] else None
-            if re.fullmatch(r"CO00\d\d", c):
+                return "CO00%02d;" % s["co"]
+            if re.fullmatch(r"CO00[-\d]\d", c):
                 s["co"] = int(c[4:])
                 return None
-        if self.p["cmd"]["rit"] == "CF710" and s["ps"]:
+        if cm["rit"] == "CF710":
             if c == "CF000":
                 return "CF000%d%d000;" % (s["rt"], s["xt"])
             m = re.fullmatch(r"CF000([01])([01])000", c)
             if m:
                 s["rt"], s["xt"] = int(m.group(1)), int(m.group(2))
                 return None
-        if self.p.get("mem") == "mw_tag" and s["ps"]:
+            if c == "CF001":
+                return "CF001%+05d;" % s["clar"]
+            if re.fullmatch(r"CF001[+-]\d{4}", c):
+                s["clar"] = int(c[5:])
+                return None
+        if cm["lock47"] and c[:2] in ("LK", "FS"):
+            if len(c) == 2:
+                return "%s%d;" % (c, 4 + self.lk[c])
+            v = int(c[2])
+            self.lk[c[:2]] = v - 4 if v >= 4 else (self.lk[c[:2]] & 2 | v) if v < 2 else (self.lk[c[:2]] & 1 | (v - 2) << 1)
+            return None
+        if c == "NB02" and "2" in "".join(o[0] for o in next((x["opts"] for x in catalog.for_model(self.real) if x["id"] == "nbw"), [])):
+            s["nb"] = 2
+            return None
+        if c[:2] == "FN" and len(c) == 3 and c[2] in "012":
+            s["fn"] = int(c[2])
+            return None
+        if self.p.get("mem") == "mw_tag":
             m = re.fullmatch(r"MT(\w{3})", c)
             if m:
                 mm = self.mem.get(m.group(1))
@@ -586,7 +661,7 @@ class SimSerial(_SimCore):
                     return "?;"
                 self.mem[m.group(1)]["tag"] = m.group(3).rstrip()
                 return None
-        if self.p.get("mem") == "mw8" and s["ps"]:
+        if self.p.get("mem") == "mw8":
             r = self._mw8(c)
             if r is not False:
                 return r
@@ -597,22 +672,151 @@ class SimSerial(_SimCore):
                 r = "%s%s;" % (m.group(1), m.group(2)[1:])
             elif r.startswith("IF"):
                 r = r[:5] + r[6:]
-        if r and r.startswith("IF") and self.md_ == 5:
-            r = "IF00" + r[2:]
         return r
+
+    def _fam2000(self, c):
+        """Formaty FT-2000, FT-950, FTDX1200/3000/5000/9000 i FT-450, gdy różnią się od FT-991A."""
+        s, cm = self.s, self.p["cmd"]
+        if c[:2] == "PR" and cm["proc_read"] == "PR;":
+            if c == "PR":
+                return "PR%s;" % s["pr"]
+            s["pr"] = c[2]
+            return None
+        if cm["atu_set"] == "AC%d;" and c[:2] == "AC":
+            if c == "AC":
+                return "AC%d;" % s["ac"]
+            s["ac"] = 1 if c[2] == "2" else int(c[2])
+            return None
+        if cm["notch_read"] == "BP0;" and c[:2] == "BP":
+            if c == "BP0":
+                return "BP0%03d;" % s["bp"]
+            if int(c[3:]) > 300:
+                return "?;"
+            s["bp"] = int(c[3:])
+            return None
+        if c[:2] == "FT":
+            if c == "FT":
+                return "FT%d;" % s["ft"]
+            if cm["split_on"]:                      # FT-450, FTDX9000: FT0/FT1
+                if c[2] not in "01":
+                    return "?;"
+                s["ft"] = int(c[2])
+            else:                                   # FT0 i FT1 przełączają naprzemiennie
+                s["ft"] = {"0": 1 - s["ft"], "1": 1 - s["ft"], "2": 0, "3": 1}.get(c[2], s["ft"])
+            return None
+        if c == "VV":
+            s["fb"] = s["fa"]
+            return None
+        if c == "VS":
+            return "VS%s;" % getattr(self, "_VS", "0")
+        if c[:2] == "VS":
+            self._VS = c[2]
+            return None
+        if c[:3] == "GT0" and len(c) == 4 and c[3] not in cm["agc"].values():
+            return "?;"
+        if c[:3] in ("KY1", "KY2") and self.real.startswith("FT-450") or re.fullmatch(r"PB\d", c) and self.real[:6] in ("FT-450", "FTDX90"):
+            return None if c[:2] == "PB" else "?;"
+        if c[:2] == "MX":
+            if c == "MX":
+                return "MX%d;" % (s["tx"] == 1)
+            s["tx"] = int(c[2])
+            return None
+        return False
+
+    def _ftx1(self, c):
+        s = self.s
+        two = {"NL0": ("nl", 3, 10), "RL0": ("rl", 2, 10)}.get(c[:3])
+        if two:
+            k, w, mx = two
+            if len(c) == 3:
+                return "%s%0*d;" % (c, w, s[k])
+            if int(c[3:]) > mx:
+                return "?;"
+            s[k] = int(c[3:])
+            return None
+        if c == "PC":
+            return "PC2%03d;" % s["pc"]
+        if c[:2] == "PC":
+            if c[2] != "2" or not 1 <= int(c[3:]) <= 100:
+                return "?;"
+            s["pc"] = int(c[3:])
+            return None
+        if re.fullmatch(r"PA[12]\d?", c):
+            k = "pa" + c[2]
+            if len(c) == 3:
+                return "%s%d;" % (c, s.get(k, 0))
+            if c[3] not in "01":
+                return "?;"
+            s[k] = int(c[3])
+            return None
+        if c == "RA02" or c == "RA03":
+            return "?;"
+        if c in ("SC", "SC0"):
+            return "SC0%s;" % getattr(self, "_SCX", "0")
+        if c[:3] == "SC0":
+            self._SCX = c[3]
+            return None
+        if c in ("FT", "FT0", "FT1"):
+            if c == "FT":
+                return "FT%d;" % s["ft"]
+            s["ft"] = int(c[2])
+            return None
+        if c[:3] == "CT0" and len(c) == 4:
+            if c[3] not in "012345":
+                return "?;"
+            s["ct"] = int(c[3])
+            return None
+        if c in ("AC001", "AC000", "AC003"):
+            s["ac"] = {"1": 1, "0": 0, "3": 3}[c[4]]
+            if c[4] == "3":
+                threading.Timer(1.0, lambda: s.__setitem__("ac", 0)).start()
+            return None
+        if c in ("MC", "MC0"):
+            return "MC0%s;" % self.cur_ch
+        if re.fullmatch(r"MC0\d{5}", c):
+            if c[3:] not in self.mem:
+                return "?;"
+            self.cur_ch = c[3:]
+            if not self.mem_mode:
+                self._save_vfo()
+            self.mem_mode = True
+            self._apply_mem(self.cur_ch)
+            # CT w radiu ma 1 = ENC, 2 = TSQ, a w pamięci odwrotnie
+            s["ct"] = {1: 2, 2: 1}.get(s["ct"], s["ct"])
+            return None
+        if c == "VM000":
+            if self.mem_mode:
+                self.mem_mode = False
+                s.update(getattr(self, "vfo_saved", {}))
+            return None
+        if c == "VM0":
+            return "VM0%s;" % ("11" if self.mem_mode else "00")
+        m = re.fullmatch(r"M([RT])(\d{5})", c)
+        if m:
+            mm = self.mem.get(m.group(2))
+            if not mm:
+                return "?;"
+            if m.group(1) == "T":
+                return "MT%s%s;" % (m.group(2), mm["tag"].ljust(12))
+            return "MR%s%09d%+05d00%s1%d00%d;" % (m.group(2), mm["f"], mm["clar"], mm["md"], mm["ct"], mm["sh"])
+        if c in ("ZI0", "ZI1") or re.fullmatch(r"KY[01][0-5]", c):
+            return None
+        return False
 
     def _mw8(self, c):
         """Pamięci FT-2000/FTDX3000/5000/9000/950/1200/450: MR/MW z częstotliwością 8 cyfr i tonem w poleceniu."""
+        cm = self.p["cmd"]
         m = re.fullmatch(r"MR(\d{3})", c)
         if m:
             mm = self.mem.get(m.group(1))
             if not mm:
                 return "?;"
-            return "MR%s%08d%+05d00%s0%d%02d%d;" % (m.group(1), mm["f"], mm["clar"], mm["md"], mm["ct"], mm["cn"], mm["sh"])
+            return "MR%s%08d%+05d00%s0%d%02d%d;" % (m.group(1), mm["f"], mm["clar"], mm["md"], mm["ct"],
+                                                    mm["cn"] if cm["mem_tone_read"] else 0, mm["sh"])
         m = re.fullmatch(r"MW(\d{3})(\d{8})([+-]\d{4})(\d)(\d)(\w)(\d)(\d)(\d{2})(\d)", c)
         if m:
             ch = m.group(1)
-            if ch not in self.p["channels"]:
+            if ch not in self.p["channels"] or not cm["mem_tone"] and m.group(9) != "00":
                 return "?;"
             self.mem[ch] = {"f": int(m.group(2)), "clar": int(m.group(3)), "md": m.group(6), "ct": int(m.group(8)),
                             "cn": int(m.group(9)), "sh": int(m.group(10)), "dcs": 0, "tag": ""}

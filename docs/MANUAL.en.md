@@ -16,7 +16,7 @@
 
 ## 1. Windows: installation
 
-Unpack `TRX-Console-2.4.2-Windows-exe.zip` and run `TRX Console by SP3WRO.exe`; Python is not needed. The program is [not signed yet](../CODE_SIGNING.md), so SmartScreen may stop it the first time: *More info → Run anyway*.
+Unpack `TRX-Console-2.4.3-Windows-exe.zip` and run `TRX Console by SP3WRO.exe`; Python is not needed. The program is [not signed yet](../CODE_SIGNING.md), so SmartScreen may stop it the first time: *More info → Run anyway*.
 
 To run it from source instead:
 
@@ -34,7 +34,7 @@ Open *Settings → Radio*, choose the port and the model, then *Connect*. The pa
 
 | Radio | Port and settings |
 |---|---|
-| **Yaesu with ASCII CAT** | Port *Enhanced* (CP2105, usually the higher COM number). Model and speed can stay on *Auto*. |
+| **Yaesu with ASCII CAT** | Radio with USB: port *Enhanced* (CP2105, usually the higher COM number). Radio with an RS-232 socket (e.g. FTDX1200, FTDX3000, FT-950): a straight RS-232 cable. Model and speed can stay on *Auto*. |
 | **Old Yaesu with binary CAT** | Choose the model by hand; these radios do not identify themselves. 4800 bd, 2 stop bits (FT-847: 57600 bd). |
 | **Icom** | Leave *CI-V address* empty if you have not changed it in the radio. The speed must match the radio. For the RF spectrum use 115200 bd over USB; on the IC-7300 also set *CI-V USB Port = Unlink*. Set *USB SEND* to OFF. Older models need a CI-V interface (CT-17 or compatible). |
 | **Kenwood HF** | The same COM speed as in the radio menu. RS-232 models need a full cable with RTS/CTS; the oldest need an IF-232C interface. |
@@ -45,6 +45,27 @@ Open *Settings → Radio*, choose the port and the model, then *Connect*. The pa
 Click the model name at the top to see its protocol, where the command set comes from, and its known limitations.
 
 ![Limitations of a model](../Screenshots/pc-limits-en.png)
+
+### If the radio does not connect
+
+Click *Test connection* in *Settings → Radio*. The program tries the speeds and the RTS and DTR lines in turn, then shows what to set. You can copy the test report or send it to the author through GitHub.
+
+The test may switch the radio to transmit for a moment if your interface keys PTT with RTS or DTR. Connect an antenna or a dummy load first.
+
+| Setting | When to change it |
+|---|---|
+| **RTS line, DTR line** | Leave *auto*. The program starts with both lines off and turns them on only when the radio stays silent. It remembers the working setting for the port and model. Choose *always on* or *always off* only if the interface manual requires it. |
+| **Stop bits** | Leave *auto*. The program uses the value that suits the model. |
+
+### PTT (transmit)
+
+| Method | When |
+|---|---|
+| **by CAT command** | The default, if the radio supports it. |
+| **RTS line** or **DTR line** | When the radio has no PTT over CAT, or when the interface (e.g. Digirig) has PTT on that line. |
+| **PTT port** | Choose a second COM port if PTT is on a different port than CAT. |
+
+*Test PTT* transmits for about one second. Set low power and connect an antenna or a dummy load.
 
 **Power on/off:** the ⏻ button also works when the program is not yet connected, if the radio supports it.
 
@@ -131,8 +152,8 @@ Connect the radio over USB to a Linux computer without a monitor, for example a 
 **Requirements:** Debian 11+, Ubuntu 22.04+ or Raspberry Pi OS (Bullseye or newer), Python 3.9+, systemd, internet access during installation. The installer was tested on Ubuntu 24.04.
 
 ```
-tar xzf TRX-Console-2.4.2-Linux.tar.gz
-cd TRX-Console-2.4.2-Linux/linux
+tar xzf TRX-Console-2.4.3-Linux.tar.gz
+cd TRX-Console-2.4.3-Linux/linux
 sudo ./install.sh
 ```
 
@@ -189,13 +210,14 @@ Open `https://ADDRESS:7843/`. The browser warns about an unknown certificate, be
 
 Bands and functions of every model: [table of radios](RADIOS.md).
 
-- **Yaesu (33):** FTDX10, FT-991A, FT-991, FT-891, FTDX101D, FTDX101MP, FT-710, FTX-1, FTDX3000, FTDX1200, FT-950, FT-2000 / FT-2000D, FTDX5000, FTDX9000 (D/MP/Contest), FT-450D, FT-450, FT-817 / FT-817ND, FT-818ND, FT-857 / FT-857D, FT-897 / FT-897D, FT-847, FT-100 / FT-100D, FT-920, FT-1000MP / MARK-V / Field, FT-1000D, FT-990, FT-900, FT-890, FT-840, FT-747GX, FT-757GX / GXII, FT-767GX, FT-736R
+- **Yaesu (33):** FTDX10, FT-991A, FT-991, FT-891, FTDX101D, FTDX101MP, FT-710, FTX-1, FTDX3000, FTDX1200, FT-950, FT-2000 / FT-2000D, FTDX5000, FTDX9000 (D/MP/Contest), FT-450D, FT-450, FT-817 / FT-817ND, FT-818ND, FT-857 / FT-857D, FT-897 / FT-897D, FT-847, FT-100 / FT-100D, FT-920, FT-1000MP / MARK-V / Field, FT-1000D, FT-990, FT-900, FT-890, FT-840, FT-747GX, FT-757GXII (and FT-757GX), FT-767GX, FT-736R
 - **Icom (73):** IC-7300, IC-7300MK2, IC-7610, IC-7760, IC-7850 / IC-7851, IC-7800, IC-7700, IC-7600, IC-7410, IC-7200, IC-705, IC-905, IC-9700, IC-9100, IC-7100, IC-7000, IC-718, IC-78, IC-703, IC-706, IC-706MkII, IC-706MkIIG, IC-746, IC-746PRO, IC-756, IC-756PRO, IC-756PROII, IC-756PROIII, IC-775, IC-781, IC-765, IC-761, IC-751, IC-738, IC-737, IC-736, IC-735, IC-729, IC-728, IC-726, IC-725, IC-707, IC-910H, IC-970, IC-821H, IC-820H, IC-275, IC-271, IC-375, IC-475, IC-471, IC-575, IC-1275, ID-52A/E (PLUS), ID-51, ID-31, ID-5100, ID-4100, IC-2730, IC-R8600, IC-R9500, IC-R9000, IC-R8500, IC-R7100, IC-R7000, IC-R75, IC-R72, IC-R71, IC-R30, IC-R20, IC-R10, IC-R6, IC-RX7
 - **Kenwood (38):** TS-990S, TS-890S, TS-590SG, TS-590S, TS-480HX (200 W), TS-480SAT (100 W), TS-2000, TS-870S, TS-570S, TS-570D, TS-950SDX, TS-950S, TS-940S, TS-930S (with interface), TS-850S, TS-790A/E, TS-711, TS-811, TS-690S, TS-450S, TS-440S, TS-680S, TS-140S, TS-60S, TS-50S, TRC-80, R-5000, TM-D710 / D710G, TM-V71A/E, TM-D700A/E, TM-V7A/E, TH-D75A/E, TH-D74A/E, TH-D72A/E, TH-D7A/E, TH-F7E, TH-F6A, TH-G71A/E
 
 - **Tested on real radios:** the author operates an FT-991A with this program. Everything else, including all Icom and Kenwood models, has been checked on simulators only.
-- **Old binary Yaesu CAT:** frequency, mode, PTT, VFO and split, and the functions the model has; no levels, menu or memories.
-- **FTX-1:** memories are disabled until they are verified on a radio.
+- **Old binary Yaesu CAT:** frequency, mode, PTT, VFO and split, and the functions the model has (S-meter, lock, antenna tuner, repeater); no levels, menu or memories.
+- **Source of the commands:** 91 models were checked against the manufacturer's manual. For 53 no command manual was found and the data comes from hamlib tables.
+- **FTX-1:** memories are read-only until writing is verified on a radio.
 - **Memories:** the IC-7610, IC-7800, IC-7000 and some older Icoms can only be written, without names. The TS-990S is read-only. On the IC-705 and IC-905 groups 00–04 are supported.
 - **Meters:** the calibration of PO, SWR, IDD and VDD is approximate.
 - **Not supported**, because they use other protocols: Icom marine IC-M…, IC-PCR…, IC-F8101, IC-92D and ID-1.
@@ -211,5 +233,5 @@ docs/      manuals
 
 - **Settings:** `%APPDATA%\TRXConsole` on Windows, `~/.trxconsole` on Linux, `/var/lib/trxconsole/.trxconsole` for the server.
 - **Android app:** open `android` in Android Studio, or run `./gradlew assembleDebug`. An APK you build yourself is signed with your own key, so uninstall the released app first.
-- **Tests** (no radio needed), in `pc`: `python tests/test_ik.py`, `test_nowy_cat.py`, `test_stary_cat.py`, `test_21.py`, and `test_server.py`, `test_link.py` and `test_242.py` on Linux. GitHub runs all of them after every change.
+- **Tests** (no radio needed), in `pc`: `python tests/test_port.py`, `test_formaty.py`, `test_ik.py`, `test_nowy_cat.py`, `test_stary_cat.py`, `test_21.py`, and `test_server.py`, `test_link.py` and `test_242.py` on Linux. GitHub runs all of them after every change.
 - **Windows program:** `pc\build_exe.bat`, or the [workflow](../.github/workflows/windows.yml) that GitHub runs.

@@ -43,6 +43,8 @@ function connectWS() {
       case "link_ask": linkAsk(m); break;
       case "link": location.href = m.url; break;
       case "ptt_refused": pttDrop(); break;
+      case "cat_test": catTest(m); break;
+      case "ptt_test": toast(m.msg, m.ok !== false); break;
       case "cat_raw": termLine("» " + m.q, "tx"); termLine("« " + m.r, "rx"); break;
       case "tool": toolReply(m); break;
       case "progress": toolProgress(m); break;
@@ -99,7 +101,8 @@ function buildProfile() {
   fillSel("rf_span", caps.rf_span || []);
   if (!caps.rf_scope) S.rf_scope = false;
   for (const box of $$(".slider")) {            // zakresy suwaków wg radia
-    const l = (caps.lvl || {})[box.dataset.lvl] || LVL0[box.dataset.lvl], i = $("input", box);
+    const k = box.dataset.lvl, z = LVL0[k], mx = caps[{nr_level: "nr"}[k] ? "nr_max" : k + "_max"], i = $("input", box);
+    const l = (caps.lvl || {})[k] || (z && mx > 0 && k !== "rf" && k !== "shift" ? [Math.min(z[0], mx), mx, z[2]] : z);
     if (l) { i.min = l[0]; i.max = l[1]; i.step = l[2] || 1; if (+box.dataset.def > l[1]) box.dataset.def = Math.round(l[1] / 2); }
   }
   $('[data-lvl=pwr] span').textContent = caps.pwr_pct ? "PWR%" : "PWR";
@@ -854,7 +857,7 @@ function fillSettings() {
       ven("Icom", (EN ? "Icom – D-STAR and mobile VHF/UHF" : "Icom – D-STAR i przewoźne VHF/UHF"), x => /^ID-|IC-2730/.test(x.model)) + ven("Icom", (EN ? "Icom – receivers" : "Icom – odbiorniki"), x => /IC-R/.test(x.model)) +
       ven("Kenwood", (EN ? "Kenwood – HF and base stations" : "Kenwood – HF i stacjonarne"), x => x.protocol === "kenwood") + ven("Kenwood", (EN ? "Kenwood – TM and TH" : "Kenwood – TM i TH"), x => x.protocol === "kenth");
   }
-  $("#sModel").value = SET.model || "auto"; $("#sBaud").value = String(SET.baud || 0); $("#sStop").value = String(SET.stopbits || 1);
+  $("#sModel").value = SET.model || "auto"; $("#sBaud").value = String(SET.baud || 0); $("#sStop").value = String(SET.stopbits || 0);
   $("#sPoll").value = String(SET.poll || 0.15); $("#sAuto").checked = !!SET.auto_connect; $("#sSideband").checked = SET.auto_sideband !== false;
   const auto = (EN ? "<option value=\"\">Automatic (USB AUDIO CODEC)</option>" : '<option value="">Automatycznie (USB AUDIO CODEC)</option>');
   $("#sIn").innerHTML = auto + (audioDevices.inputs || []).map(d => opt(d.name, d.name, d.name === SET.audio_in)).join("");
@@ -870,7 +873,10 @@ function fillSettings() {
   $("#sWsjtx").checked = !!SET.wsjtx_enabled; $("#sWsjtxPort").value = SET.wsjtx_port || 2237;
   $("#rigAddr").textContent = "127.0.0.1:" + (SET.rigctld_port || 4532); $("#udpPort").textContent = SET.wsjtx_port || 2237;
   $("#sClus").checked = !!SET.cluster_enabled; $("#sClusHost").value = SET.cluster_host || ""; $("#sClusPort").value = SET.cluster_port || 23; $("#sCall").value = SET.callsign || "";
-  $("#sCiv").value = SET.civ_addr || ""; $("#sPttLine").value = SET.ptt_line || "cat"; modelHints();
+  $("#sCiv").value = SET.civ_addr || ""; $("#sPttLine").value = SET.ptt_line || "cat"; $("#sRts").value = SET.cat_rts || "auto"; $("#sDtr").value = SET.cat_dtr || "auto";
+  $("#sPttPort").innerHTML = `<option value="">${EN ? "same as CAT" : "ten sam co CAT"}</option>` + ports.filter(p => p.port !== "SIM").map(p => opt(p.port, p.port + (p.desc ? " – " + p.desc : ""))).join("");
+  if (SET.ptt_port && !ports.find(p => p.port === SET.ptt_port)) $("#sPttPort").innerHTML += opt(SET.ptt_port, SET.ptt_port + (EN ? " (not available)" : " (niedostępny)"));
+  $("#sPttPort").value = SET.ptt_port || ""; $("#sLines").open = $("#sLines").open || $("#sRts").value !== "auto" || $("#sDtr").value !== "auto" || $("#sStop").value !== "0"; modelHints();
   $("#sReconn").checked = SET.auto_reconnect !== false; $("#sAI").checked = SET.cat_ai !== false;
   $("#sMicGain").value = SET.mic_gain || 100; $("#sMicGainV").textContent = (SET.mic_gain || 100) + "%";
   $("#sLocator").value = SET.locator || ""; $("#sNameKm").value = SET.name_max_km ?? 100; $("#sRptAuto").checked = SET.rpt_auto !== false;
@@ -893,6 +899,7 @@ function collectSettings() {
     cluster_enabled: $("#sClus").checked, cluster_host: $("#sClusHost").value.trim(), cluster_port: +$("#sClusPort").value || 23,
     callsign: $("#sCall").value.trim().toUpperCase(),
     civ_addr: $("#sCiv").value.trim().toUpperCase(), ptt_line: $("#sPttLine").value,
+    ptt_port: $("#sPttLine").value === "cat" ? "" : $("#sPttPort").value, cat_rts: $("#sRts").value, cat_dtr: $("#sDtr").value,
     auto_reconnect: $("#sReconn").checked, cat_ai: $("#sAI").checked, mic_gain: +$("#sMicGain").value,
     locator: $("#sLocator").value.trim().toUpperCase(), name_max_km: +$("#sNameKm").value || 0, rpt_auto: $("#sRptAuto").checked,
     keyboard_ptt: $("#sKbd").checked, ptt_key: $("#sKey").textContent, ptt_key_mode: $("#sKeyMode").value,
@@ -901,11 +908,11 @@ function collectSettings() {
 /* w ustawieniach radia widać tylko pola właściwe dla wybranego producenta */
 function modelHints() {
   const m = MODELS.find(x => x.model === $("#sModel").value), v = m ? m.vendor : "";
-  $("#sCivRow").classList.toggle("na", v !== "Icom"); $("#sPttRow").classList.toggle("na", v !== "Icom" && v !== "Kenwood");
+  $("#sCivRow").classList.toggle("na", v !== "Icom"); $("#sPttPortRow").classList.toggle("na", $("#sPttLine").value === "cat");
   $("#sAIRow").classList.toggle("na", !!v && v !== "Yaesu");
   $$("[data-hint]").forEach(e => e.classList.toggle("na", e.dataset.hint !== (v || "auto")));
 }
-$("#sModel").addEventListener("change", modelHints);
+$("#sModel").addEventListener("change", modelHints); $("#sPttLine").addEventListener("change", modelHints);
 $("#btnSettings").onclick = () => { cmd("ports"); $("#settings").classList.remove("hidden"); };
 $("#setClose").onclick = () => $("#settings").classList.add("hidden");
 $("#settings").addEventListener("mousedown", e => { if (e.target.id === "settings") $("#settings").classList.add("hidden"); });
@@ -921,6 +928,36 @@ $("#setSave").onclick = () => {
 $("#sRefresh").onclick = () => cmd("ports");
 $("#sConnect").onclick = () => { cmd("settings_set", {settings: collectSettings()}); cmd("connect", {port: $("#sPort").value, baud: +$("#sBaud").value, model: $("#sModel").value, stopbits: +$("#sStop").value}); toast((EN ? "Connecting…" : "Łączenie…"), true); };
 $("#sDisconnect").onclick = () => cmd("disconnect");
+/* test połączenia i PTT */
+let ctRes = null;
+$("#sTest").onclick = () => {
+  if (!confirm(EN ? "The test tries baud rates and the RTS and DTR lines in turn. If your interface uses one of these lines for PTT, the radio may switch to transmit for a moment – connect an antenna or a dummy load.\n\nStart the test?"
+    : "Test sprawdza po kolei prędkości oraz linie RTS i DTR. Jeżeli Twój interfejs ma w jednej z nich PTT, radio może na moment przejść na nadawanie – podłącz antenę albo sztuczne obciążenie.\n\nRozpocząć test?")) return;
+  cmd("settings_set", {settings: collectSettings()}); ctRes = null;
+  $("#ctBox").classList.remove("na"); $("#ctAdvice").replaceChildren(); $("#ctStep").textContent = EN ? "starting…" : "zaczynam…";
+  ["#ctReport", "#ctUse", "#ctCopy", "#ctIssue"].forEach(x => $(x).classList.add("na")); $("#ctStop").classList.remove("na"); $("#sTest").disabled = true;
+  cmd("cat_test", {port: $("#sPort").value, model: $("#sModel").value});
+};
+function catTest(m) {
+  if (m.step) { $("#ctStep").textContent = m.step; return; }
+  ctRes = m; $("#sTest").disabled = false; $("#ctStop").classList.add("na");
+  $("#ctStep").textContent = m.stopped ? (EN ? "stopped" : "przerwany") : m.ok ? (EN ? "the radio answers" : "radio odpowiada") : (EN ? "no connection" : "brak łączności");
+  $("#ctStep").className = "small " + (m.ok ? "ok" : "bad");
+  $("#ctAdvice").replaceChildren(...(m.advice || []).map(t => { const l = document.createElement("li"); l.textContent = t; return l; }));
+  $("#ctReport").value = m.raw || ""; ["#ctReport", "#ctCopy", "#ctIssue"].forEach(x => $(x).classList.remove("na")); $("#ctUse").classList.toggle("na", !m.ok);
+  const body = (EN ? "Radio and cable/interface:\n\nWhat does not work:\n\n" : "Radio i kabel/interfejs:\n\nCo nie działa:\n\n") + "```\n" + (m.raw || "").slice(0, 5000) + "\n```";
+  $("#ctIssue").href = "https://github.com/SP3WRO/TRX_Console/issues/new?title=" + encodeURIComponent("CAT: " + (m.model || $("#sModel").value)) + "&body=" + encodeURIComponent(body);
+}
+$("#ctStop").onclick = () => cmd("cat_test_stop");
+$("#ctUse").onclick = () => { $("#sBaud").value = String(ctRes.baud || 0); if (ctRes.model && $("#sModel").value !== "auto") $("#sModel").value = ctRes.model; $("#sConnect").click(); };
+$("#ctCopy").onclick = async () => {
+  const t = $("#ctReport");
+  try { await navigator.clipboard.writeText(t.value); } catch (e) { t.select(); document.execCommand("copy"); }
+  toast(EN ? "Report copied" : "Raport skopiowany", true);
+};
+$("#sPttTest").onclick = () => {
+  if (confirm(EN ? "The radio will transmit for about one second. Connect an antenna or a dummy load and set low power. Continue?" : "Radio będzie nadawać przez około sekundę. Podłącz antenę albo sztuczne obciążenie i ustaw małą moc. Kontynuować?")) cmd("ptt_test");
+};
 $("#sAudioStart").onclick = () => cmd("audio_start", {in: $("#sIn").value, out: $("#sOut").value});
 $("#sAudioStop").onclick = () => cmd("audio_stop");
 $("#sPinNew").onclick = () => { if (confirm((EN ? "Generate a new PIN? The phone will have to connect again." : "Wygenerować nowy PIN? Telefon trzeba będzie połączyć ponownie."))) cmd("remote_pin_new"); };

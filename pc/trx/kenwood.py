@@ -5,6 +5,7 @@ Rodziny: TS-590/480/2000/570/870 (MD + ewentualnie DA), TS-890/990 (OM, TB, MA0�
 """
 import time
 
+from . import port as portmod
 from . import rigs_ik
 from .ikbase import EngineBase, CatError, Rejected, NoReply, near
 from .menudefs import CTCSS, DCS
@@ -22,19 +23,15 @@ FLOW = {"TS-450S", "TS-690S", "TS-850S", "TS-950S", "TS-950SDX", "TS-940S", "TS-
         "TS-790", "R-5000", "TS-50S", "TS-60S", "TS-930S"}
 
 
-def open_serial(port, baud, model="auto", stopbits=1):
+def open_serial(port, baud, model="auto", stopbits=1, plan=(1, 0, False)):
     if port.upper().startswith("SIM"):
         from .iksim import KenSim
         return KenSim(port.split(":", 1)[1] if ":" in port else model)
-    import serial
-    s = serial.Serial()
-    s.port, s.baudrate, s.bytesize, s.parity = port, baud, 8, "N"
-    s.stopbits = 2 if stopbits == 2 else 1
-    s.timeout, s.write_timeout = 0.02, 1
-    s.rts = True                 # radio nadaje dopiero, gdy komputer zgłosi gotowość (RTS)
-    s.dtr = False
-    s.open()
-    return s
+    return portmod.open_port(port, baud, stopbits, *plan)
+
+
+# strojenie skrzynki: AC z dwiema cyframi (pozostałe modele mają trzy)
+AC2 = {"TS-870S", "TS-570D", "TS-570S"}
 
 
 class LineEngine(EngineBase):
@@ -130,11 +127,12 @@ class KenwoodEngine(LineEngine):
             return [4800, 9600, 57600] if d["baud"] <= 9600 else [4800, 9600, 38400, 57600]
         return [9600, 115200, 57600, 38400, 19200, 4800]
 
-    def _open(self, port, baud, model, stopbits):
+    def _open(self, port, baud, model, stopbits, plan=(1, 0, False)):
         self._tmo = 0.25 + 500.0 / baud
         self._baud = baud
         self._kid = ""
-        return open_serial(port, baud, model, 2 if baud == 4800 else stopbits)
+        # 4800 bd w Kenwoodach to zawsze 2 bity stopu
+        return open_serial(port, baud, model, 2 if baud == 4800 and self.settings.get("stopbits") != 1 else stopbits, plan)
 
     def _hello(self, model):
         self._big = False
@@ -150,6 +148,9 @@ class KenwoodEngine(LineEngine):
         if not m:
             raise CatError("Radio Kenwood zgłasza ID %s, którego program nie zna – wybierz model ręcznie w Ustawieniach." % self._kid)
         return m
+
+    def reads_tx(self):
+        return self._cat_ptt
 
     def _id_text(self):
         return self._kid
@@ -234,7 +235,7 @@ class KenwoodEngine(LineEngine):
     @property
     def tones(self):
         m = self.model
-        return CTCSS if m == "TS-890S" else TONES42 if m in ("TS-590S", "TS-590SG", "TS-480SAT", "TS-480HX", "TS-990S") else TONES38
+        return CTCSS if m in ("TS-890S", "TS-990S") else TONES42 if m in ("TS-590S", "TS-590SG", "TS-480SAT", "TS-480HX") else TONES38
 
     @property
     def tbase(self):
@@ -282,13 +283,13 @@ class KenwoodEngine(LineEngine):
             if c.get(k):
                 S.append(flag(k, cmd))
         if c.get("notch"):
-            S.append(flag("notch", "NT"))
+            S.append(flag("notch", "NT" + s))
         if c.get("nr_level"):
             S.append(("nr_level", lambda: {"nr_level": int(self.rd(self._rl)[-2:])} if self.state.get("nr") else {}))
         if c.get("agc"):
             S.append(("agc", self.r_agc, True))
         if c.get("ipo"):
-            S.append(("ipo", lambda: {"ipo": self.profile["caps"]["ipo"][min(int(self.rd("PA" + s)[:1]), len(self.profile["caps"]["ipo"]) - 1)]}))
+            S.append(("ipo", lambda: {"ipo": self.profile["caps"]["ipo"][min(int(self.r_pa()[:1]), len(self.profile["caps"]["ipo"]) - 1)]}))
         if c.get("att"):
             S.append(("att", self.r_att))
         if c.get("atu"):
@@ -298,28 +299,38 @@ class KenwoodEngine(LineEngine):
         if c.get("tone") and self._has_tone():
             S.append(("tone_mode", self.r_tone_mode, True))
             S.append(("tone", self.r_tone, True))
-        if c.get("rpt"):
+        if m == "TS-790":
+            S.append(("tsql", lambda: {"tone_mode": 1} if self.rd("CT")[:1] == "1" else {"tone_mode": 0} if self.state.get("tone_mode") == 1 else {}))
+        if c.get("rpt") and m != "TS-790":
             S.append(("rpt", lambda: {"rpt_shift": min(2, int(self.rd("OS")))}, True))
         self.txr = []
         if c.get("meter_tx"):
             self.txr = [("po", self.r_po), ("rm", self.r_rm)]
 
     def _has_tone(self):
-        return self.model not in ("TS-870S",)
+        return self.model not in ("TS-870S", "TS-790")
+
+    def r_pa(self, cmd="PA"):
+        if self.model != "TS-990S":
+            return self.rd(cmd)
+        try:                                     # instrukcja TS-990 podaje odczyt „PA;” z odpowiedzią PA<pasmo><stan>
+            return self._xfer(cmd, cmd + "0")[3:]
+        except (NoReply, Rejected):
+            return self.rd(cmd + "0")
 
     def r_if(self):
         r = self._xfer("IF")[2:]
         if len(r) < 31:
             return {}
         d = {"freq_a": int(r[0:11])}
-        d["clar"] = int(r[16:21].replace(" ", "") or 0)
+        d["clar"] = int(r[15:21].replace(" ", "") or 0)      # TS-2000: 6 znaków, pozostałe: spacja + 5
         d["rit"], d["xit"] = r[21] == "1", r[22] == "1"
         mem = r[28] == "2" or (r[28] == "3" and self.model != "TS-2000")
         d["vfo_mem"] = "MEM" if mem else "CALL" if r[28] == "3" else "VFO"
         ch = r[23:26].strip().replace(" ", "0")
         if mem and ch.isdigit():
             d["mem_ch"] = "%03d" % int(ch)
-        if self.cap("ptt") and self.ptt_line == "cat":
+        if self._cat_ptt:
             d["tx"] = r[26] == "1"
         self._rxvfo = r[28]
         d["split"] = r[30] == "1"
@@ -328,6 +339,14 @@ class KenwoodEngine(LineEngine):
             m = {"LSB": "DATA-L", "USB": "DATA-U", "FM": "DATA-FM", "AM": "DATA-AM"}[m]
         if m:
             d["mode_a"] = m
+        if self.model == "TS-790" and len(r) >= 35:         # ton i przesunięcie da się odczytać tylko stąd
+            if self.profile["caps"].get("rpt"):
+                d["rpt_shift"] = {"1": 1, "2": 2}.get(r[34], 0)
+            if r[31] in "01" and self.state.get("tone_mode") != 1:
+                d["tone_mode"] = 2 if r[31] == "1" else 0
+            i = int(r[32:34].strip() or 0) - 1
+            if 0 <= i < len(TONES38):
+                d["tone"] = near(CTCSS, TONES38[i])
         if d["freq_a"] == 0:
             d.pop("freq_a")
         self._swapped = r[28] == "1"             # radio słucha na VFO-B: pokazujemy je jako główne
@@ -363,12 +382,12 @@ class KenwoodEngine(LineEngine):
 
     def r_po(self):
         n = int(self.rd("SM" if self.model in ("TS-890S", "TS-570D", "TS-570S", "TS-870S") else "SM0")[-4:])
-        full = {"TS-890S": 70, "TS-990S": 70, "TS-480SAT": 20, "TS-480HX": 20}.get(self.model, 30)
+        full = {"TS-890S": 70, "TS-990S": 70, "TS-480SAT": 20, "TS-480HX": 20, "TS-570D": 15, "TS-570S": 15}.get(self.model, 30)
         # słupek mocy jest nieliniowy: ok. 60 % długości = połowa mocy
         return {"po": round(rigs_ik.interp([(0, 0), (0.35, .2), (0.6, .5), (0.85, 1.0), (1, 1.2)], n / full) * self.max_power(), 1)}
 
     def r_rm(self):
-        full = {"TS-890S": 70, "TS-990S": 70, "TS-480SAT": 10, "TS-480HX": 10}.get(self.model, 30)
+        full = {"TS-890S": 70, "TS-990S": 70, "TS-480SAT": 10, "TS-480HX": 10, "TS-570D": 8, "TS-570S": 8}.get(self.model, 30)
         out = {}
         swr = [(a / full, b) for a, b in rigs_ik.DATA[self.model]["swr"]] or [(0, 1), (.2, 1.5), (.4, 2), (.6, 3), (1, 10)]
         if self.model in ("TS-480SAT", "TS-480HX"):
@@ -454,7 +473,7 @@ class KenwoodEngine(LineEngine):
         return {"tone_mode": 2 if self.rd("TO")[:1] == "1" else 0}
 
     def r_tone(self):
-        i = int(self.rd(("CN" if self.state.get("tone_mode") == 1 else "TN") + self._sub)[:2]) - self.tbase
+        i = int((self.r_pa("CN") if self.state.get("tone_mode") == 1 else self.rd("TN" + self._sub))[:2]) - self.tbase
         return {"tone": near(CTCSS, self.tones[i])} if 0 <= i < len(self.tones) else {}
 
     # ------------------------------------------------------------ zapisy
@@ -468,8 +487,6 @@ class KenwoodEngine(LineEngine):
         if self._big:
             code = {v: k for k, v in OM.items()}[name if name in OM.values() else b]
             self.wr("OM0" + code)
-            if self.model == "TS-990S" and b == "FM":
-                self._try("FM0%d" % (name == "FM-N"))
             return
         self.wr("MD" + {v: k for k, v in MODES.items()}[b])
         if "DATA-U" in self.profile["modes"] and b in ("LSB", "USB", "FM", "AM"):
@@ -499,13 +516,17 @@ class KenwoodEngine(LineEngine):
             self.wr("%s%02d" % (self._rl, v))
 
     def w_toggle(self, k, on):
-        cmd = {"nb": self._nb, "nr": self._nr, "dnf": self._bc, "proc": self._pr, "vox": "VX", "rit": "RT", "xit": "XT", "notch": "NT"}.get(k)
+        if k == "notch":                         # TS-590: drugi znak to szerokość filtra ręcznego
+            return self.wr("NT%s%d%s" % (self._sub, on, "0" if self.model.startswith("TS-590") else ""))
+        cmd = {"nb": self._nb, "nr": self._nr, "dnf": self._bc, "proc": self._pr, "vox": "VX", "rit": "RT", "xit": "XT"}.get(k)
         if cmd:
             return self.wr("%s%d" % (cmd, on))
         if k == "lock":
+            if self.model == "TS-990S":          # osobna blokada pasma głównego i drugiego
+                return self.wr("LK%d%s" % (on, (self.rd("LK") + "0")[1]))
             return self.wr("LK%d%s" % (on, "0" if self.model in ("TS-480SAT", "TS-480HX", "TS-2000", "TS-590S", "TS-590SG") else ""))
         if k == "atu":
-            return self.wr("AC%s%d0" % ("" if self.model == "TS-870S" else "1", on))
+            return self.wr("AC%s%d0" % ("" if self.model in AC2 else "1", on))
         if k == "split":
             if self._big:
                 return self.wr("TB%d" % on)
@@ -540,7 +561,7 @@ class KenwoodEngine(LineEngine):
         elif a == "a_to_b":
             self.wr("VV")
         elif a == "atu_tune":
-            self.wr("AC11" if self.model == "TS-870S" else "AC111")
+            self.wr("AC11" if self.model in AC2 else "AC111")
         elif a == "clar_clear":
             self.wr("RC")
             self.put_state(clar=0)
@@ -549,8 +570,13 @@ class KenwoodEngine(LineEngine):
         elif a == "qmb_recall":
             self.wr("QR%d0" % (self.state.get("vfo_mem") != "QMB"))
         elif a in ("band_up", "band_down"):
-            c = "BU" if a == "band_up" else "BD"
-            self.wr(c if self.model != "TS-990S" else c)
+            n = 1 if a == "band_up" else -1
+            if not self._big and not self.model.startswith("TS-590"):
+                return self.wr("BU" if n > 0 else "BD")
+            # TS-590/890/990: samo BU/BD to krok mikrofonem; pasmo wybiera numer 00 (1,8 MHz) – 09 (50 MHz)
+            f, tops = int(self.state.get("freq_a") or 0), [3, 6, 8, 12, 16, 20, 23, 26, 40, 80]
+            i = next((k for k, x in enumerate(tops) if f < x * 1_000_000), 9)
+            self.wr("BU%s%02d" % ("0" if self._big else "", (i + n) % 10))
 
     def w_clar(self, v):
         self.wr("RC")
@@ -689,7 +715,7 @@ class KenwoodEngine(LineEngine):
 
     def _ma0(self, d, r):
         if self.model == "TS-990S":
-            typ, r = r[0], r[1:]
+            r = r[1:]
         if not r[:11].strip("0 "):
             return None
         d["freq"], d["mode"] = int(r[:11]), self._om(r[11]) or "FM"
@@ -699,9 +725,9 @@ class KenwoodEngine(LineEngine):
                 self._shift_of(d, int(r[18:29]))
             d["name"] = r[33:43].rstrip()
         else:
-            if typ == "1":
-                self._shift_of(d, int(r[18:29] or 0))
-            d["name"] = r[-10:].strip() if len(r) > 38 else ""
+            if r[36:37] == "1":
+                self._shift_of(d, int(r[18:29].strip() or 0))
+            d["name"] = r[39:49].rstrip()
         return d
 
     def mem_write(self, d):
@@ -741,16 +767,16 @@ class KenwoodEngine(LineEngine):
         time.sleep(0.08)
         return self.mem_read(d["ch"])
 
-    # ------------------------------------------------------------ zegar (TS-890)
+    # ------------------------------------------------------------ zegar (TS-890, TS-990 – bez sekund)
     def clock_set(self, tz_min):
         lt = time.localtime()
         self._try("CK2%03d" % (56 + round(tz_min / 15)))
-        self.wr("CK0" + time.strftime("%y%m%d%H%M%S", lt))
+        self.wr("CK0" + time.strftime("%y%m%d%H%M" if self.model == "TS-990S" else "%y%m%d%H%M%S", lt))
 
     def clock_get(self):
         r = self.rd("CK0")
         z = (int(self.rd("CK2")) - 56) * 15
-        return {"date": "20" + r[:6], "time": r[6:12], "tz": "%s%02d%02d" % ("-" if z < 0 else "+", abs(z) // 60, abs(z) % 60)}
+        return {"date": "20" + r[:6], "time": r[6:12].ljust(6, "0"), "tz": "%s%02d%02d" % ("-" if z < 0 else "+", abs(z) // 60, abs(z) % 60)}
 
     # ------------------------------------------------------------ okno RADIO
     def items(self):
@@ -759,8 +785,8 @@ class KenwoodEngine(LineEngine):
         L = []
 
         def num(i, g, n, cmd, w, lo, hi, **k):
-            L.append(dict(id=i, grp=g, name=n, kind="int", min=lo, max=hi, get=lambda: int(self.rd(cmd)[-w:]),
-                          set=lambda v: self.wr("%s%0*d" % (cmd, w, int(v))), **k))
+            L.append(dict(dict(id=i, grp=g, name=n, kind="int", min=lo, max=hi, get=lambda: int(self.rd(cmd)[-w:]),
+                               set=lambda v: self.wr("%s%0*d" % (cmd, w, int(v)))), **k))
 
         def tog(i, g, n, cmd, **k):
             L.append(dict(id=i, grp=g, name=n, kind="toggle", get=lambda: self.rd(cmd)[:1] not in ("0", ""),
@@ -777,10 +803,16 @@ class KenwoodEngine(LineEngine):
         act("dn", G, "Mikrofon DOWN", "DN")
         new = not old
         if new:
-            act("vv", G, "VFO A = B", "VV")
+            if m not in ("TS-570D", "TS-570S", "TS-870S"):
+                act("vv", G, "MAIN → SUB" if m == "TS-990S" else "VFO A = B", "VV")
             tog("fs", G, "FINE (dokładne strojenie)", "FS") if not self._big else None
-            tog("sc", G, "Skanowanie", "SC") if m in ("TS-480SAT", "TS-480HX", "TS-2000", "TS-570D", "TS-570S") else None
-            if not self._big:
+            tog("sc", G, "Skanowanie", "SC") if not self._big and m != "TS-870S" else None
+            if self._big:
+                en("sc", G, "Skanowanie", "SC0", [(0, "wył."), (1, "wł.")], get=lambda: self.rd("SC0")[-2:-1] if m == "TS-890S" else str(int(self.rd("SC0")[-2:-1] != "0")))
+                en("an", G, "Antena", "AN", [(i, "ANT %d" % i) for i in range(1, 3 if m == "TS-890S" else 5)],
+                   get=lambda: self.rd("AN" if m == "TS-890S" else "AN0")[0 if m == "TS-890S" else 1],
+                   st=lambda v: self.wr(("AN%s999" if m == "TS-890S" else "AN00%s99") % v))
+            else:
                 en("an", G, "Antena", "AN", [(1, "ANT 1"), (2, "ANT 2")], get=lambda: self.rd("AN")[:1],
                    st=lambda v: self.wr("AN%s%s" % (v, "99" if m.startswith("TS-590") else "")))
         else:
@@ -788,50 +820,90 @@ class KenwoodEngine(LineEngine):
             act("sc0", G, "Skanowanie STOP", "SC0")
         if new:
             G = "Odbiornik (DSP, filtry)"
-            if m.startswith("TS-590") or self._big:
+            r15 = 21 if m.startswith("TS-570") else 12
+            if m == "TS-870S":
+                num("fw", G, "Szerokość CW/FSK albo dolna granica SSB/AM (×10 Hz)", "FW", 4, 0, 100)
+                L.append(dict(id="ish", grp=G, name="IS: górna granica filtra SSB/AM, przesunięcie CW (Hz)", kind="int", min=400, max=7000, step=100, unit="Hz",
+                              get=lambda: int(self.rd("IS")[-4:]), set=lambda v: self.wr("IS+%04d" % int(v))))
+                num("gt", G, "Stała czasowa AGC (0–5 = wył.)", "GT", 3, 0, 20)
+                tog("aip", G, "AIP", "MX")
+            elif m.startswith("TS-590") or self._big:
                 num("sh", G, "Filtr – górna granica (kod)", "SH0" if self._big else "SH", 3 if m == "TS-890S" else 2, 0, 27 if self._big else 13)
                 num("sl", G, "Filtr – dolna granica (kod)", "SL0" if self._big else "SL", 2, 0, 27 if self._big else 11)
             else:
-                num("sh", G, "Filtr – górna granica (kod)", "SH", 2, 0, 13 if m.startswith("TS-480") else 11)
-                num("sl", G, "Filtr – dolna granica (kod)", "SL", 2, 0, 11)
-            if not self._big:
-                num("fw", G, "Szerokość filtra CW/FSK", "FW", 4, 0, 2500, unit="Hz")
-                num("nl", G, "Poziom NB", "NL", 3, 1 if m.startswith("TS-590") else 0, 10)
-            en("nr2", G, "Redukcja szumów", self._nr, [(0, "wył."), (1, "NR1"), (2, "NR2")])
-            en("bc2", G, "Beat cancel", self._bc, [(0, "wył."), (1, "BC1"), (2, "BC2")])
+                num("sh", G, "Filtr – górna granica (kod)", "SH", 2, 0, 13 if m.startswith("TS-480") else r15 - 1)
+                num("sl", G, "Filtr – dolna granica (kod)", "SL", 2, 0, r15 - 1)
+            if self._big:
+                num("nl", G, "Poziom NB1", "NL1" + self._sub, 3, 1, 20 if m == "TS-890S" else 32)
+                tog("nb2", G, "NB2", "NB2" + self._sub)
+                num("nl2", G, "Poziom NB2", "NL2" + self._sub, 3, 1, 10 if m == "TS-890S" else 32)
+            else:
+                if m != "TS-870S":
+                    num("fw", G, "Szerokość filtra CW/FSK", "FW", 4, 0, 2500, unit="Hz")
+                if not m.startswith("TS-570"):
+                    num("nl", G, "Poziom NB", "NL", 3, 1, 255 if m == "TS-870S" else 10)
+            if m == "TS-2000" or m.startswith("TS-590"):
+                L.append(dict(id="ish", grp=G, name="IF SHIFT w CW (Hz)", kind="int", min=400 if m == "TS-2000" else 300, max=1000, step=50, unit="Hz",
+                              get=lambda: int(self.rd("IS")[-4:]), set=lambda v: self.wr("IS %04d" % int(v))))
+            if m != "TS-870S":
+                en("nr2", G, "Redukcja szumów", self._nr, [(0, "wył."), (1, "NR1"), (2, "NR2")])
+                en("bc2", G, "Beat cancel", self._bc, [(0, "wył."), (1, "auto"), (2, "ręczny")] if m == "TS-2000" else [(0, "wył."), (1, "BC1"), (2, "BC2")])
+            if m == "TS-2000":
+                num("bp", G, "Beat cancel ręczny – położenie", "BP", 3, 0, 63)
+            if m.startswith("TS-590") or m == "TS-990S":
+                en("nt", G, "Filtr NOTCH", "NT" + self._sub, [(0, "wył."), (1, "auto"), (2, "ręczny")] + ([(3, "BEF")] if self._sub else []),
+                   get=lambda: self.rd("NT" + self._sub)[:1], st=lambda v: self.wr("NT%s%s%s" % (self._sub, v, "" if self._sub else "0")))
+            if m.startswith("TS-590") or self._big:
+                num("bp", G, "Położenie filtra NOTCH", "BP" + self._sub, 3, 0, 127 if m != "TS-890S" else 255,
+                    get=lambda: int(self.r_pa("BP")[-3:]))
             G = "Nadawanie"
-            L.append(dict(id="pl", grp=G, name="Kompresor – poziom wejściowy", kind="int", min=0, max=100, get=lambda: int(self.rd("PL")[:3]),
-                          set=lambda v: self.wr("PL%03d%s" % (int(v), self.rd("PL")[3:6]))))
-            L.append(dict(id="plo", grp=G, name="Kompresor – poziom wyjściowy", kind="int", min=0, max=100, get=lambda: int(self.rd("PL")[3:6]),
-                          set=lambda v: self.wr("PL%s%03d" % (self.rd("PL")[:3], int(v)))))
-            num("vg", G, "Czułość VOX", "VG" if not self._big else "VG00", 3, 0, 9 if not self._big else 20)
+            pmax = 255 if m in ("TS-870S", "TS-990S") else 100
+            if not m.startswith("TS-570"):
+                L.append(dict(id="pl", grp=G, name="Kompresor – poziom wejściowy", kind="int", min=0, max=pmax, get=lambda: int(self.rd("PL")[:3]),
+                              set=lambda v: self.wr("PL%03d%s" % (int(v), self.rd("PL")[3:6]))))
+                L.append(dict(id="plo", grp=G, name="Kompresor – poziom wyjściowy", kind="int", min=0, max=pmax, get=lambda: int(self.rd("PL")[3:6]),
+                              set=lambda v: self.wr("PL%s%03d" % (self.rd("PL")[:3], int(v)))))
+            if m != "TS-870S":
+                num("vg", G, "Czułość VOX", "VG" if not self._big else "VG00", 3, 0, 9 if not self._big else 255 if m == "TS-990S" else 20)
             if self._big:
                 num("vd", G, "Opóźnienie VOX", "VD0", 3, 0, 20, scale=150, unit="ms")
             else:
-                num("vd", G, "Opóźnienie VOX", "VD", 4, 0, 3000, unit="ms")
-            num("ml", G, "Monitor TX", "ML", 3, 0, 20 if self._big else 9)
+                num("vd", G, "Opóźnienie VOX", "VD", 4, *((150, 2700) if m == "TS-870S" else (0, 3000)), step=150, unit="ms")
+            if m == "TS-870S":
+                tog("mon", G, "Monitor TX", "MN")
+            if not m.startswith("TS-570"):
+                num("ml", G, "Poziom monitora", "ML", 3, 0, {"TS-870S": 255, "TS-990S": 255, "TS-890S": 20, "TS-590SG": 20}.get(m, 9))
             if m.startswith("TS-590"):
                 k = "063" if m == "TS-590S" else "069"
                 en("ds", G, "Źródło modulacji DATA (menu %s)" % k, "EX%s0000" % k, [(0, "ACC2"), (1, "USB")])
             if m == "TS-890S":
                 en("ms", G, "Źródło dźwięku przy PTT DATA (tył)", "MS1", [("00", "wył."), ("01", "ACC2"), ("02", "USB"), ("03", "LAN")])
             G = "CW"
-            num("pt", G, "Ton CW (PITCH, kod)", "PT", 3 if self._big else 2, 0, 160 if self._big else 14)
-            num("sd", G, "Opóźnienie BREAK-IN (0 = FULL)", "SD", 4, 0, 1000, unit="ms")
-            tog("ca", G, "CW auto zero-beat", "CA")
+            if self._big or m.startswith("TS-570"):      # pozostałe mają ton CW tylko w menu EX
+                lo, st, hi = (300, 5, 1100) if m == "TS-890S" else (300, 10, 1100) if m == "TS-990S" else (400, 50, 1000)
+                w = 3 if self._big else 2
+                L.append(dict(id="pt", grp=G, name="Ton CW (PITCH)", kind="int", min=lo, max=hi, step=st, unit="Hz",
+                              get=lambda: lo + st * int(self.rd("PT")[-w:]), set=lambda v: self.wr("PT%0*d" % (w, round((int(v) - lo) / st)))))
+            if m == "TS-870S":
+                en("bi", G, "BREAK-IN", "BI", [(1, "SEMI"), (2, "FULL")])
+            num("sd", G, "Opóźnienie BREAK-IN" if m == "TS-870S" else "Opóźnienie BREAK-IN (0 = FULL)", "SD", 4, *((50, 800) if m == "TS-870S" else (0, 1000)), step=50, unit="ms")
+            if m != "TS-870S":
+                tog("ca", G, "CW auto zero-beat", "CA" + self._sub)
             L.append(dict(id="ky", grp=G, name="Nadaj tekst CW (do 24 znaków)", kind="text", max=24, get=None,
-                          set=lambda v: self.wr("KY " + str(v).upper()[:24].ljust(24)), confirm="Radio nada wpisany tekst telegrafią. Nadać?"))
+                          set=lambda v: self.wr("KY " + str(v).upper()[:24].ljust(0 if m == "TS-890S" else 24)), confirm="Radio nada wpisany tekst telegrafią. Nadać?"))
         if c.get("fm_panel"):
             G = "FM i przemienniki"
             if c.get("rpt"):
                 en("os", G, "Przesunięcie przemiennika", "OS", [(0, "simpleks"), (1, "+ (w górę)"), (2, "− (w dół)")],
-                   st=lambda v: self.w_repeater(int(v)))
-                L.append(dict(id="offs", grp=G, name="Wartość przesunięcia", kind="int", min=0, max=59950, unit="kHz", step=50,
-                              get=lambda: round(int(self.rd("OF")) / 1000), set=lambda v: self.wr("OF%09d" % (int(v) * 1000))))
+                   st=lambda v: self.w_repeater(int(v)), get=lambda: str(self.state.get("rpt_shift") or 0))
+                if c.get("offset"):
+                    L.append(dict(id="offs", grp=G, name="Wartość przesunięcia", kind="int", min=0, max=59950, unit="kHz", step=50,
+                                  get=lambda: round(int(self.rd("OF")) / 1000), set=lambda v: self.wr("OF%09d" % (int(v) * 1000))))
             if c.get("tone"):
                 en("ct", G, "Ton (tryb)", "", [(0, "wył."), (1, "CTCSS"), (2, "TONE (nadawanie)")] + ([(3, "DCS")] if c.get("dcs_ok") else []),
-                   get=lambda: str(self.r_tone_mode()["tone_mode"]), st=lambda v: self.w_repeater(tone_mode=int(v)))
-                L.append(dict(id="cn", grp=G, name="Ton CTCSS", kind="tone", get=lambda: self.r_tone().get("tone"),
+                   get=lambda: str(self.r_tone_mode()["tone_mode"] if m != "TS-790" else self.state.get("tone_mode") or 0), st=lambda v: self.w_repeater(tone_mode=int(v)))
+                L.append(dict(id="cn", grp=G, name="Ton CTCSS", kind="tone",
+                              get=lambda: self.r_tone().get("tone") if m != "TS-790" else self.state.get("tone"),
                               set=lambda v: self.w_repeater(ctcss=CTCSS[int(v)])))
         if c.get("mem_ch"):
             G = "Pamięci"

@@ -1,7 +1,7 @@
 """Symulator starych radiów Yaesu z binarnym CAT (tryb DEMO i testy).
 
 Odtwarza polecenia z oldcat_defs: ustawienie częstotliwości i trybu, PTT, SPLIT, VFO,
-blok statusu (częstotliwość/tryb w układzie danego modelu), S-metr FT-817 (E7/F7)
+blok statusu, flagi i mierniki (układ danego modelu z instrukcji), S-metr FT-817 (E7/F7)
 oraz echo + ACK FT-767GX.
 """
 import threading
@@ -27,6 +27,14 @@ class OldSimSerial:
         self.on = True
         self.cat_on = "cat_on" not in self.d["cmds"]
         self.log = []
+        self.st = {"lock": False, "rit": False, "atu": False, "atu_tuning": False}
+        self.shift, self.tone, self.code = "", "", None
+        self.old_fw = False              # FT-990 sprzed wersji 1.3
+        self._last = None
+
+    @property
+    def in_waiting(self):
+        return len(self.out)
 
     def reset_input_buffer(self):
         self.out = b""
@@ -78,7 +86,23 @@ class OldSimSerial:
         mm = self.mode if self.mode in inv else {"CW-L": "CW-U", "RTTY-U": "RTTY-L", "DATA-FM": "DATA-L",
                                                   "FM-N": "FM"}.get(self.mode, "USB")
         buf[rd["mode_off"]] = inv.get(mm, 0)
-        return bytes(buf)
+        if rd.get("b_off"):                      # dwa rekordy: VFO-A, VFO-B
+            rec, a = rd["b_off"], self.f
+            one = bytes(buf[:rec])
+            self.f = self.fb
+            rd2, self.d = self.d, dict(self.d, read=dict(rd, b_off=0, len=rec))
+            two = self._status()
+            self.f, self.d = a, rd2
+            return two + one if getattr(self, "_b", False) else one + two
+        if dec == "bcd_be_1":
+            buf[o:o + 5] = oldcat.bcd_be(self.f, 10)
+        self._bits(buf, rd.get("map"))
+        return bytes(buf)[::-1] if rd.get("rev") else bytes(buf)
+
+    def _bits(self, buf, mp):
+        for k, (i, m) in (mp or {}).items():
+            if {"tx": self.ptt, "split": self.split}.get(k, self.st.get(k)):
+                buf[i] |= m
 
     def _handle(self, b):
         c = self.d["cmds"]
@@ -87,7 +111,10 @@ class OldSimSerial:
         if fam == "767":
             # echo, potem czekamy na ACK
             if b == c["ack"]:
-                return bytes(86)
+                x, self._last = self._last, None
+                n = self.d["resp"].get((x[4], x[3] >> 4)) or self.d["resp"].get(x[4], 5) if x else 0
+                return self._status() if n == 86 else bytes(n)
+            self._last = b
             if b == c.get("cat_on"):
                 self.cat_on = True
             elif b == c.get("cat_off"):
@@ -97,6 +124,12 @@ class OldSimSerial:
             elif b[4] == self.d["mode_op"]:
                 inv = {v: k for k, v in self.d["mode_set"].items()}
                 self.mode = inv.get(b[3], self.mode)
+                if b == c["split_toggle"]:
+                    self.split = not self.split
+                elif b == c["clar_toggle"]:
+                    self.st["rit"] = not self.st["rit"]
+            elif b in (c["vfo_a"], c["vfo_b"]):
+                self._vfo(b == c["vfo_b"])
             return b
         if "cat_on" in c and b == c["cat_on"]:
             self.cat_on = True
@@ -137,10 +170,16 @@ class OldSimSerial:
                     self.split = True
                 elif k == "split_off":
                     self.split = False
-                elif k in ("vfo_toggle", "vfo_b"):
+                elif k == "vfo_toggle":
                     self.f, self.fb = self.fb, self.f
-                elif k == "vfo_a":
-                    pass
+                elif k in ("vfo_a", "vfo_b"):
+                    self._vfo(k == "vfo_b")
+                elif k in ("lock_on", "lock_off", "clar_on", "clar_off", "tuner_on", "tuner_off"):
+                    self.st[{"lock": "lock", "clar": "rit", "tuner": "atu"}[k.split("_")[0]]] = k.endswith("_on")
+                elif k.startswith("rpt_"):
+                    self.shift = k[4:]
+                elif k.startswith("tone_"):
+                    self.tone = k[5:]
                 elif k == "a_to_b":
                     self.fb = self.f
                 elif k == "read_rx":
@@ -151,5 +190,24 @@ class OldSimSerial:
                 break
         rd = self.d.get("read")
         if rd and b == rd["cmd"]:
-            return self._status()
+            s = self._status()
+            return s if not self.old_fw else bytes(4) + s + bytes(1508 - 4 - len(s))
+        q = self.d.get("flags")
+        if q and b == q["cmd"]:
+            buf = bytearray(q["len"])
+            self._bits(buf, q["map"])
+            return bytes(buf)
+        q = self.d.get("meter")
+        if q and b == q["cmd"]:
+            lo, hi = q["cal"][0][0], q["cal"][-1][0]
+            return bytes([(lo + hi) // 2]) * q["len"]
+        if op == c.get("ctcss_tone"):
+            self.code = b[0] if fam == "817" else b[3]
+            if fam == "817" and "tone_codes" not in self.d:
+                self.code = oldcat.from_bcd_be(b[:2]) / 10
         return None
+
+    def _vfo(self, b):
+        if b != getattr(self, "_b", False):
+            self._b = b
+            self.f, self.fb = self.fb, self.f

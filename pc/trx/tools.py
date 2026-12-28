@@ -25,6 +25,7 @@ def _ans_value(resp, prefix):
 class RadioTools:
     def __init__(self, cat, notify):
         self.cat = cat
+        self._w = {}
         self.notify = notify        # funkcja(dict) - postęp do panelu
 
     @property
@@ -53,9 +54,14 @@ class RadioTools:
         v = _ans_value(r, item["ans"])
         if v is None:
             return None
+        k = item["kind"]
+        if item.get("w_auto"):               # format różni się między wydaniami oprogramowania radia (np. VD: 2 albo 4 cyfry)
+            self._w[self.model, item["id"]] = len(v)
+            v = v[-item["w"]:]
+        if k in ("toggle", "enum", "ro") and item.get("w") and len(v) > item["w"]:
+            v = v[:item["w"]]            # za wartością bywają pola stałe albo stan drugiego VFO (np. BY, MS, SS, AN)
         if item.get("ans_map"):
             v = item["ans_map"].get(v, v)
-        k = item["kind"]
         if k in ("toggle",):
             return v == item["opts"][1]
         if k in ("int", "tone", "dcs"):
@@ -111,7 +117,9 @@ class RadioTools:
             codes = [c for c, _ in it["opts"]]
             if str(value) not in codes:
                 raise ToolError("Wartość spoza listy")
-            cmd = it["set"].format(v=value)
+            if it.get("w_auto") and (self.model, iid) not in self._w:
+                self.cat_read(it)
+            cmd = it["set"].format(v=str(value).zfill(self._w.get((self.model, iid), it["w"])))
         elif k in ("int", "tone", "dcs"):
             v = int(round(float(value))) if it.get("fmt") != "ss_level" else float(value)
             if k == "tone":
@@ -269,9 +277,16 @@ class RadioTools:
             self.cat.resume()
         return failed
 
-    def apply_fm(self, shift=0, tone_mode=0, ctcss=None):
-        """Kierunek przesunięcia i ton na VFO-A (radia z nowym CAT)."""
+    def _ct(self, v):
+        """Tryb tonu programu (1 = TSQ, 2 = ENC, 3 = DCS) -> parametr CT radia. FTX-1 ma 1 i 2 odwrotnie."""
+        m = self.cat.profile["cmd"]["ct_map"]
+        return next((k for k, x in m.items() if x == v), 0) if m else v
+
+    def apply_fm(self, shift=0, tone_mode=0, ctcss=None, offset_hz=None):
+        """Kierunek przesunięcia i ton na VFO-A."""
         p = self.cat.profile
+        if p.get("protocol") == "old":
+            return bool(p["caps"].get("rpt")) and self.cat.engine.set_repeater(shift, offset_hz, tone_mode, ctcss)
         if p.get("protocol") != "new" or not p["caps"].get("rpt"):
             return False
         self.cat.send("OS0%d;" % int(shift or 0))
@@ -279,7 +294,7 @@ class RadioTools:
             if ctcss:
                 i = min(range(len(CTCSS)), key=lambda k: abs(CTCSS[k] - float(ctcss)))
                 self.cat.send(("CN0%02d;" if p.get("tone2") else "CN00%03d;") % i)
-            self.cat.send("CT0%d;" % int(tone_mode or 0))
+            self.cat.send("CT0%d;" % self._ct(int(tone_mode or 0)))
         return True
 
     # ================================================================ zegar, znak
@@ -292,7 +307,8 @@ class RadioTools:
         now = time.time()
         time.sleep(max(0.0, 1.0 - (now % 1.0)) + 0.02)
         t = dt.datetime.now(dt.timezone.utc)
-        self.cat.send("DT0%s;" % t.strftime("%Y%m%d"))
+        if rigs.format_ok(self.model, "DT0" + "0" * 8, 0):       # FTDX1200 ma tylko godzinę
+            self.cat.send("DT0%s;" % t.strftime("%Y%m%d"))
         self.cat.send("DT1%s;" % t.strftime("%H%M%S"))
         res = {"utc": t.strftime("%Y-%m-%d %H:%M:%S")}
         if tz_minutes is not None and self.model in ("FT-991A", "FT-991"):
@@ -306,7 +322,7 @@ class RadioTools:
             return None
         self.cat.pause()
         try:
-            d = _ans_value(self.cat.ask("DT0;"), "DT0")
+            d = _ans_value(self.cat.ask("DT0;"), "DT0") if rigs.format_ok(self.model, "DT0" + "0" * 8, 0) else None
             t = _ans_value(self.cat.ask("DT1;"), "DT1")
             tz = None
             if self.model in ("FT-991A", "FT-991"):
@@ -347,18 +363,18 @@ class RadioTools:
         if not r or r.startswith("?"):
             return None
         b = r[2:].rstrip(";")
-        fd = self._fd()
-        o = 3 + fd
+        fd, n = self._fd(), 5 if p.get("mem") == "mt5" else 3
+        o = n + fd
         if len(b) < o + 12:
             return None
         try:
-            d = {"ch": b[0:3], "freq": int(b[3:o]), "clar": int(b[o:o + 5]),
+            d = {"ch": b[0:n], "freq": int(b[n:o]), "clar": int(b[o:o + 5]),
                  "rx_clar": b[o + 5] == "1", "tx_clar": b[o + 6] == "1",
                  "mode": rigs.mode_name(p, b[o + 7]), "tone_mode": int(b[o + 9])}
             if p.get("mem") == "mw8":
                 tn = int(b[o + 10:o + 12])
                 d["shift"] = int(b[o + 12])
-                if d["tone_mode"] and tn < len(CTCSS):
+                if d["tone_mode"] and tn < len(CTCSS) and p["cmd"]["mem_tone_read"]:
                     d["ctcss"] = CTCSS[tn]
             else:
                 d["shift"] = int(b[o + 12])
@@ -371,14 +387,14 @@ class RadioTools:
         return d
 
     def _parse_tag(self, r, ch):
-        """FT-710: MT zwraca tylko nazwę: MT ch(3) flaga(1) nazwa(12)"""
+        """FT-710: MT zwraca tylko nazwę: MT ch(3) flaga(1) nazwa(12); FTX-1: MT ch(5) nazwa(12)"""
         if not r or r.startswith("?") or not r.startswith("MT" + ch):
             return None
-        return r[2 + 3 + 1:].rstrip(";").rstrip()
+        return r[2 + len(ch) + (self.cat.profile.get("mem") != "mt5"):].rstrip(";").rstrip()
 
     def read_channel(self, ch):
         p = self.cat.profile
-        if p.get("mem") == "mw_tag":
+        if p.get("mem") in ("mw_tag", "mt5"):
             d = self.parse_mr(self.cat.ask("MR%s;" % ch))
             if d:
                 name = self._parse_tag(self.cat.ask("MT%s;" % ch), ch)
@@ -406,13 +422,13 @@ class RadioTools:
                     out.append(d)
                 if progress and (i % 4 == 0):
                     progress(i + 1, len(chs), "Odczyt kanałów")
-            if with_tones and self.cat.profile.get("mem") != "mw8":
+            if with_tones and (self.cat.profile.get("mem") != "mw8" or not self.cat.profile["cmd"]["mem_tone_read"]):
                 todo = [d for d in out if d["tone_mode"]]
                 if todo:
                     saved = self._save_vfo()
                     try:
                         for j, d in enumerate(todo):
-                            self.cat.put("MC%s;" % d["ch"])
+                            self.cat.put(self._mc(d["ch"]))
                             time.sleep(0.15)
                             d.update(self._read_tone())
                             if progress:
@@ -423,6 +439,9 @@ class RadioTools:
             self.cat.resume()
         return out
 
+    def _mc(self, ch):
+        return ("MC0%s;" if self.cat.profile["cmd"]["mc_vfo"] else "MC%s;") % ch
+
     def _read_tone(self):
         p = self.cat.profile
         out = {}
@@ -432,7 +451,7 @@ class RadioTools:
             v = _ans_value(self.cat.ask("CN00;"), "CN00")
         if v is not None and v.isdigit() and int(v) < len(CTCSS):
             out["ctcss"] = CTCSS[int(v)]
-        if p.get("dcs"):
+        if p.get("dcs") and not p.get("tone2"):
             v = _ans_value(self.cat.ask("CN01;"), "CN01")
             if v is not None and v.isdigit() and int(v) < len(DCS):
                 out["dcs"] = DCS[int(v)]
@@ -444,7 +463,7 @@ class RadioTools:
         o = 2 + cm["mem_digits"]
         fd = cm["fa_digits"]
         if r and r.startswith("IF") and len(r) > o + fd + 9:
-            return {"mem": r[o + fd + 8] != "0", "freq": int(r[o:o + fd]), "mode": r[o + fd + 7]}
+            return {"mem": r[o + fd + 8] != "0", "ch": r[2:o], "freq": int(r[o:o + fd]), "mode": r[o + fd + 7]}
         return None
 
     def _save_vfo(self):
@@ -455,10 +474,14 @@ class RadioTools:
         os_ = _ans_value(self.cat.ask("OS0;"), "OS0")
         cn = _ans_value(self.cat.ask("CN0;" if self.cat.profile.get("tone2") else "CN00;"),
                         "CN0" if self.cat.profile.get("tone2") else "CN00")
-        return {"was_mem": i.get("mem"), "fa": fa, "md": md, "ct": ct, "os": os_, "cn": cn}
+        return {"was_mem": i.get("mem"), "ch": i.get("ch"), "fa": fa, "md": md, "ct": ct, "os": os_, "cn": cn}
 
     def _to_vfo(self):
         i = self._info()
+        if i and i["mem"] and self.cat.profile["cmd"]["mc_vfo"]:       # FTX-1: VM; kopiuje do pamięci, do VFO wraca VM000
+            self.cat.put("VM000;")
+            time.sleep(0.15)
+            return
         if i and i["mem"]:
             self.cat.put("VM;")
             time.sleep(0.15)
@@ -480,7 +503,7 @@ class RadioTools:
         if s.get("os") is not None and s.get("md") in ("4", "B", "A", "F", "E"):
             self.cat.put("OS0%s;" % s["os"])
         if s.get("was_mem"):
-            self.cat.put("VM;")
+            self.cat.put(self._mc(s["ch"]) if s.get("ch") and self.cat.profile["cmd"]["mc_vfo"] else "VM;")
 
     def _tone_codes(self, d):
         p = self.cat.profile
@@ -518,7 +541,9 @@ class RadioTools:
         if shift and d["mode"] not in ("FM", "FM-N", "DATA-FM", "DATA-FM-N", "C4FM"):
             shift = 0
         if p.get("mem") == "mw8":
-            # FT-2000/FTDX3000/…: ton CTCSS jest częścią MW
+            # FT-2000/FTDX3000/…: ton CTCSS jest częścią MW (w FTDX1200/3000 to pole jest stałe: 00)
+            if not p["cmd"]["mem_tone"]:
+                tone_idx = 0
             return "MW%s%08d%+05d%d%d%s0%d%02d%d;" % (ch, f, clar, 1 if d.get("rx_clar") else 0,
                                                       1 if d.get("tx_clar") else 0, mc, ct, tone_idx or 0, shift)
         s = "%s%s%0*d%+05d%d%d%s0%d00%d" % (cmd, ch, self._fd(), f, clar, 1 if d.get("rx_clar") else 0,
@@ -540,13 +565,19 @@ class RadioTools:
             raise ToolError("Kanał %s nie istnieje w %s" % (ch, self.model))
         ct, tone_idx, dcs_idx = self._tone_codes(d)
         result = {"ch": ch, "ok": True, "notes": []}
-        need_tone = with_tone and ct and (tone_idx is not None or dcs_idx is not None) and p.get("mem") != "mw8"
+        mem = p.get("mem")
+        need_tone = with_tone and ct and (tone_idx is not None or dcs_idx is not None) and (mem != "mw8" or not p["cmd"]["mem_tone"])
         if p.get("mem") == "mw8" and dcs_idx is not None:
             raise ToolError("Kanał %s: DCS niedostępny w %s" % (ch, self.model))
+        use_mt = p["cmd"]["has_mt"] and mem == "mt_full" and p["caps"].get("mt")
+        write = self._mt_string(d, "MT" if use_mt else "MW")
+        if mem == "mw8":                            # najpierw kanał, potem (jeśli trzeba) ton: MW po nim skasowałoby numer tonu
+            self.cat.put(write)
+            time.sleep(0.12)
         if need_tone:
             saved = self._save_vfo()
             try:
-                self.cat.put("MC%s;" % ch)          # wybór kanału (radio przechodzi do pamięci)
+                self.cat.put(self._mc(ch))          # wybór kanału (radio przechodzi do pamięci)
                 time.sleep(0.15)
                 self._to_vfo()                      # powrót do VFO - wybrany kanał zostaje
                 mc = self._mode_code(d["mode"])
@@ -559,17 +590,16 @@ class RadioTools:
                     self.cat.put(("CN0%02d;" if p.get("tone2") else "CN00%03d;") % tone_idx)
                 if dcs_idx is not None:
                     self.cat.put("CN01%03d;" % dcs_idx)
-                self.cat.put("CT0%d;" % ct)
+                self.cat.put("CT0%d;" % self._ct(ct))
                 time.sleep(0.1)
                 self.cat.put("AM;")                 # VFO-A -> wybrany kanał (z tonem i przesunięciem)
                 time.sleep(0.2)
             finally:
                 self._restore_vfo(saved)
         # częstotliwość, tryb, przesunięcie, tryb tonu + nazwa
-        mem = p.get("mem")
-        use_mt = p["cmd"]["has_mt"] and mem == "mt_full" and p["caps"].get("mt")
-        self.cat.put(self._mt_string(d, "MT" if use_mt else "MW"))
-        time.sleep(0.12)
+        if mem != "mw8":
+            self.cat.put(write)
+            time.sleep(0.12)
         if mem == "mw_tag" and p["caps"].get("mt"):
             name = re.sub(r"[^ -}]", "?", (d.get("name") or ""))[:12]
             self.cat.put("MT%s%d%s;" % (ch, 1 if name.strip() else 0, name.ljust(12)))
@@ -587,13 +617,13 @@ class RadioTools:
                 if (use_mt or mem == "mw_tag") and (d.get("name") or "").strip() and \
                         back.get("name", "").strip() != d["name"][:12].strip():
                     result["notes"].append("nazwa: radio='%s'" % back.get("name", ""))
-                if mem == "mw8" and tone_idx is not None and back.get("ctcss") != CTCSS[tone_idx]:
+                if mem == "mw8" and ct and tone_idx is not None and p["cmd"]["mem_tone_read"] and back.get("ctcss") != CTCSS[tone_idx]:
                     result["ok"] = False
                     result["notes"].append("ton CTCSS w radiu %s" % back.get("ctcss"))
-                if need_tone:
+                if need_tone and not (mem == "mw8" and p["cmd"]["mem_tone_read"]):
                     saved = self._save_vfo()
                     try:
-                        self.cat.put("MC%s;" % ch)
+                        self.cat.put(self._mc(ch))
                         time.sleep(0.15)
                         t = self._read_tone()
                     finally:
@@ -622,7 +652,7 @@ class RadioTools:
         return res
 
     def recall_channel(self, ch):
-        self.cat.send("MC%s;" % ch)
+        self.cat.send(self._mc(ch))
 
     # ---- przesunięcia przemienników (globalne, z menu)
     def repeater_offsets(self):

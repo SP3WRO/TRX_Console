@@ -6,11 +6,14 @@ Ramki "transceive" (radio samo zgłasza zmianę gałki) trafiają od razu na ekr
 """
 import time
 
+from . import port as portmod
 from . import rigs_ik
 from .ikbase import EngineBase, CatError, Rejected, NoReply, near, log
 from .menudefs import CTCSS, DCS
 
 ME = 0xE0
+# radia z własnym portem USB (bez kabla CI-V zasilanego z linii portu)
+USB_CIV = {"IC-7100", "IC-7200", "IC-7410", "IC-7600", "IC-7700", "IC-7800", "IC-7851", "IC-7760", "IC-9100", "IC-705", "ID-52"}
 MODES = {0x00: "LSB", 0x01: "USB", 0x02: "AM", 0x03: "CW-U", 0x04: "RTTY-L", 0x05: "FM", 0x06: "WFM", 0x07: "CW-L", 0x08: "RTTY-U",
          0x11: "S-AM", 0x12: "PSK", 0x13: "PSK-R", 0x14: "S-AM-L", 0x15: "S-AM-U", 0x16: "P25", 0x17: "DV", 0x18: "dPMR",
          0x19: "NXDN-VN", 0x20: "NXDN-N", 0x21: "DCR", 0x22: "DD"}
@@ -60,19 +63,11 @@ def hx(b):
     return " ".join("%02X" % x for x in b)
 
 
-def open_serial(port, baud, model="auto", stopbits=1, rts=False):
+def open_serial(port, baud, model="auto", stopbits=1, plan=(0, 0, False)):
     if port.upper().startswith("SIM"):
         from .iksim import CivSim
         return CivSim(port.split(":", 1)[1] if ":" in port else model)
-    import serial
-    s = serial.Serial()
-    s.port, s.baudrate, s.bytesize, s.parity = port, baud, 8, "N"
-    s.stopbits = 2 if stopbits == 2 else 1
-    s.timeout, s.write_timeout = 0.01, 1
-    s.rts = rts                  # Icom: SEND/klucz bywa podpięty do RTS/DTR – linie muszą być opuszczone
-    s.dtr = False
-    s.open()
-    return s
+    return portmod.open_port(port, baud, stopbits, *plan, timeout=0.01)
 
 
 class CivEngine(EngineBase):
@@ -85,6 +80,7 @@ class CivEngine(EngineBase):
         self.on_scope = None
         self._sc = None
         self._scope_want = False
+        self._echo = self._echo_any = False
 
     # ------------------------------------------------------------ port i ramki
     def bauds(self, model):
@@ -95,10 +91,15 @@ class CivEngine(EngineBase):
             lst = [b for b in lst if b <= 19200] + [115200, 38400]
         return first + [b for b in lst if b not in first]
 
-    def _open(self, port, baud, model, stopbits):
+    def native_usb(self, model):
+        d = rigs_ik.DATA.get(model) or {}
+        return d.get("baud", 0) > 19200 or model in USB_CIV
+
+    def _open(self, port, baud, model, stopbits, plan=(0, 0, False)):
         self._tmo = 0.2 + 500.0 / baud
         self._baud = baud
-        return open_serial(port, baud, model, stopbits)
+        self._echo = False
+        return open_serial(port, baud, model, stopbits, plan)
 
     def _reset_rx(self):
         self._rx = bytearray()
@@ -109,6 +110,9 @@ class CivEngine(EngineBase):
 
     def _no_answer(self, model, bauds):
         a = "" if model == "auto" else " na adres %02Xh" % self._address(model)
+        if getattr(self, "_echo_any", False):
+            return ("Kabel CI-V działa (wraca echo poleceń), ale radio nie odpowiada%s (%s bd). Sprawdź w menu radia CI-V Address i CI-V "
+                    "Baud Rate oraz czy radio jest włączone." % (a, ", ".join(map(str, bauds))))
         return ("Radio Icom nie odpowiada%s (%s bd). Sprawdź w menu radia: CI-V Address, CI-V Baud Rate, a przy USB także "
                 "„CI-V USB Port”. Radio musi być włączone." % (a, ", ".join(map(str, bauds))))
 
@@ -137,6 +141,18 @@ class CivEngine(EngineBase):
             self._xfer(b"\x03")
         except Rejected:
             pass
+        except NoReply:
+            if self.settings.get("civ_addr") or not (self._echo or self.native_usb(model)):
+                raise
+            # adres w radiu mógł zostać zmieniony: zapytanie ogólne (nowsze modele odpowiadają na adres 00)
+            self.addr = 0
+            try:
+                self._xfer(b"\x19\x00", timeout=self._tmo)
+            except Rejected:
+                pass
+            if not self.addr:
+                raise
+            log.warning("%s odpowiada na adresie %02Xh zamiast %02Xh", model, self.addr, self._address(model))
         return model
 
     def _id_text(self):
@@ -186,6 +202,7 @@ class CivEngine(EngineBase):
                             continue
                         to, frm, d = f
                         if frm == ME:
+                            self._echo = self._echo_any = True
                             continue
                         if self.addr == 0 and to == ME:
                             self.addr = frm
@@ -250,7 +267,7 @@ class CivEngine(EngineBase):
             if f:
                 self._set(ch, "freq_a", f)
         elif d[0] in (0x01, 0x04) and len(d) >= 2 and self.state.get("mode_a") not in DATA:
-            m = MODES.get(d[1])
+            m = self._mode_name(d[1], 0)
             if m:
                 self._set(ch, "mode_a", m)
         if ch:
@@ -269,7 +286,7 @@ class CivEngine(EngineBase):
         self._strtab = d["str"] or [[0, -54], [120, 0], [241, 60]]
         self._agc = {n: v for n, v in d["agcl"]}
         self.fast = [("freq", self.r_freq), ("mode", self.r_mode), ("s", self.r_s)]
-        if c.get("ptt") and self.ptt_line == "cat":
+        if self._cat_ptt:
             self.fast.insert(0, ("tx", self.r_tx))
         S = self.slow = []
         if d["x25"]:
@@ -284,6 +301,7 @@ class CivEngine(EngineBase):
             S.append(("agc", self.r_agc, True))
         if c.get("ipo"):
             S.append(("ipo", lambda: {"ipo": self._at("ipo", self.rd(0x16, 0x02)[-1])}))
+        self._att01 = d.get("attm") == "one"
         if c.get("att"):
             S.append(("att", self.r_att))
         if c.get("width"):
@@ -297,7 +315,7 @@ class CivEngine(EngineBase):
             S.append(("clar", self.r_clar))
         if c.get("xit"):
             S.append(("xit", lambda: {"xit": self.rd(0x21, 0x02)[-1] == 1}))
-        if c.get("tone"):
+        if c.get("tone") and not d.get("tonew"):
             S.append(("tone_mode", self.r_tone_mode, True))
             S.append(("tone", self.r_tone, True))
         if c.get("meter_vdd"):
@@ -341,10 +359,12 @@ class CivEngine(EngineBase):
         return {"freq_b": f} if f else {}
 
     def _mode_name(self, m, data):
+        if m == self.D.get("fm"):                # IC-910H: FM ma kod 04, który w innych radiach oznacza RTTY
+            return "FM"
         return DATA_NAME.get(m) if data and m in DATA_NAME and DATA_NAME[m] in self.profile["modes"] else MODES.get(m)
 
     def _data_sub(self):
-        return 0x04 if self.model == "IC-7200" else 0x06
+        return 0x04 if self.model in ("IC-7200", "IC-703") else 0x06
 
     def r_mode(self):
         if self.D["x25"]:
@@ -379,7 +399,8 @@ class CivEngine(EngineBase):
         if k in ("af", "rf"):
             return {k: v}
         if k == "ks":
-            return {k: round(6 + v * 42 / 255)}
+            lo, hi, _ = self.profile["caps"]["lvl"]["ks"]
+            return {k: round(lo + v * (hi - lo) / 255)}
         return {k: round(v * (15 if k == "nr_level" else 100) / 255)}
 
     def r_agc(self):
@@ -388,6 +409,12 @@ class CivEngine(EngineBase):
 
     def r_att(self):
         v = from_be(self.rd(0x11)[-1:]) or 0
+        how, lst = self.D.get("attm"), self.profile["caps"]["att"]
+        if how == "idx":                         # IC-7800: numer pozycji, nie wartość w dB
+            return {"att": lst[v] if v < len(lst) else "OFF"}
+        if how == "one" and v == 1:
+            self._att01 = True
+            return {"att": lst[-1]}
         return {"att": "%ddB" % v if v else "OFF"}
 
     def r_width(self):
@@ -456,16 +483,19 @@ class CivEngine(EngineBase):
             finally:
                 self.wr(0x07, 0xB0)
             return
-        self.wr(0x07, 0x01)
+        a, b = (0xD0, 0xD1) if self.D.get("side") else (0x00, 0x01)
+        self.wr(0x07, b)
         try:
             self.wr(0x05, f)
         finally:
-            self.wr(0x07, 0x00)
+            self.wr(0x07, a)
 
     def w_mode(self, name, fil=None):
         data = name in DATA
         nar = name.endswith("-N") and name not in CODE and not data
         code = DATA[name] if data else CODE[name[:-2] if nar else name]
+        if code == 0x05 and self.D.get("fm"):
+            code = self.D["fm"]
         if name + "-N" in self.profile["modes"] or nar:          # FM/FM-N i AM/AM-N rozróżnia numer filtra
             return self.wr(0x06, code, 2 if nar else 1)
         fil = fil or getattr(self, "_fil", 1) or 1
@@ -491,7 +521,8 @@ class CivEngine(EngineBase):
         if k == "width":
             return self.wr(0x1A, 0x03, bcd_be(v, 1))
         if k == "ks":
-            v = (v - 6) * 255 / 42
+            lo, hi, _ = self.profile["caps"]["lvl"]["ks"]
+            v = (v - lo) * 255 / (hi - lo)
         elif k == "nr_level":
             v = v * 255 / 15
         elif k not in ("af", "rf"):
@@ -519,9 +550,21 @@ class CivEngine(EngineBase):
         elif k == "ipo":
             self.wr(0x16, 0x02, lst.index(v))
         elif k == "att":
-            self.wr(0x11, bcd_be(0 if v == "OFF" else int(v[:-2]), 1))
+            self.w_att(v, lst)
         elif k == "rf_span":
             self.wr(0x27, 0x15, 0x00, bcd_le(SPANS[lst.index(v)], 5))
+
+    def w_att(self, v, lst):
+        how = self.D.get("attm")
+        if how == "idx" or how == "one" and self._att01:
+            return self.wr(0x11, bcd_be(lst.index(v), 1))
+        try:
+            self.wr(0x11, bcd_be(0 if v == "OFF" else int(v[:-2]), 1))
+        except Rejected:
+            if how != "one" or v == "OFF":
+                raise
+            self._att01 = True                   # starszy program radia: 01 = tłumik włączony
+            self.wr(0x11, 0x01)
 
     def w_action(self, a):
         if a == "swap":
@@ -531,7 +574,7 @@ class CivEngine(EngineBase):
                 if fb:
                     self.put_state(freq_b=fa)
         elif a == "a_to_b":
-            self.wr(0x07, 0xA0)
+            self.wr(0x07, self.D.get("eq") or 0xA0)
             if not self.D["x25"]:
                 self.put_state(freq_b=self.state.get("freq_a"))
         elif a == "atu_tune":
@@ -836,11 +879,18 @@ class CivEngine(EngineBase):
     def clock_set(self, tz_min):
         dn, tn, on = [int(x) for x in self.D["clock"]]
         lt = time.localtime()
+        if not self._is_date(dn):                # inny numer pozycji menu: nie wolno pisać w ciemno
+            raise CatError("Pozycja %04d menu radia nie wygląda na datę – zegara nie ustawiono. Zgłoś to autorowi (wersja programu radia?)." % dn)
         self.wr(0x1A, 0x05, bcd_be(dn, 2), bcd_be(lt.tm_year * 10000 + lt.tm_mon * 100 + lt.tm_mday, 4))
         self.wr(0x1A, 0x05, bcd_be(tn, 2), bcd_be(lt.tm_hour * 100 + lt.tm_min, 2))
         if on:
             a = abs(tz_min)
             self._try(0x1A, 0x05, bcd_be(on, 2), bcd_be(a // 60 * 100 + a % 60, 2), 1 if tz_min < 0 else 0)
+
+    def _is_date(self, n):
+        r = self._xfer(b"\x1a\x05" + bcd_be(n, 2))
+        v = from_be(r) if len(r) == 4 else None
+        return v is not None and 2000 <= v // 10000 <= 2099 and 1 <= v // 100 % 100 <= 12 and 1 <= v % 100 <= 31
 
     def clock_get(self):
         dn, tn, on = [int(x) for x in self.D["clock"]]
@@ -879,9 +929,12 @@ class CivEngine(EngineBase):
         if "DUAL_WATCH" in sf:
             act("dw1", G, "Odbiór podwójny / dualwatch WŁ.", lambda: self.wr(0x07, 0xC1))
             act("dw0", G, "Odbiór podwójny / dualwatch WYŁ.", lambda: self.wr(0x07, 0xC0))
-        if self.model in ("IC-9700", "IC-9100", "IC-910H", "IC-7610", "IC-7800", "IC-7851", "IC-7600", "IC-7760", "IC-821H", "IC-820H", "IC-970"):
+        if self.model in ("IC-9700", "IC-9100", "IC-910H", "IC-7610", "IC-7800", "IC-7851", "IC-7600", "IC-7760", "IC-821H", "IC-820H"):
             act("main", G, "Pasmo MAIN", lambda: self.wr(0x07, 0xD0))
             act("sub", G, "Pasmo SUB", lambda: self.wr(0x07, 0xD1))
+        if d.get("side"):
+            act("main", G, "Strona A", lambda: self.wr(0x07, 0xD0))
+            act("sub", G, "Strona B", lambda: self.wr(0x07, 0xD1))
         if "SATMODE" in sf:
             tog("sat", G, "Tryb satelitarny", 0x5A)
         if "AFC" in sf:
@@ -945,8 +998,9 @@ class CivEngine(EngineBase):
                               set=lambda v: self.wr(0x0D, bcd_le(int(v) * 10, 3))))
             if c.get("tone"):
                 o = [(0, "wył."), (1, "CTCSS ENC/DEC (TSQL)"), (2, "CTCSS ENC (TONE)")] + ([(3, "DTCS")] if c.get("dcs_ok") else [])
-                en("ct", G, "Ton (tryb)", lambda: str(self.r_tone_mode()["tone_mode"]), lambda v: self.w_repeater(tone_mode=int(v)), o)
-                L.append(dict(id="cn", grp=G, name="Ton CTCSS", kind="tone", get=lambda: self.r_tone().get("tone"),
+                en("ct", G, "Ton (tryb)", lambda: str(self.state.get("tone_mode") or 0) if d.get("tonew") else str(self.r_tone_mode()["tone_mode"]), lambda v: self.w_repeater(tone_mode=int(v)), o)
+                L.append(dict(id="cn", grp=G, name="Ton CTCSS", kind="tone",
+                              get=lambda: self.state.get("tone") if d.get("tonew") else self.r_tone().get("tone"),
                               set=lambda v: self.w_repeater(ctcss=CTCSS[int(v)])))
                 if c.get("dcs_ok"):
                     L.append(dict(id="dcs", grp=G, name="Kod DTCS", kind="dcs",
@@ -974,7 +1028,7 @@ class CivEngine(EngineBase):
     # numery pozycji 1A 05: DATA OFF MOD, DATA MOD, źródła (wg instrukcji)
     _S = ("MIC", "ACC", "MIC+ACC", "USB", "MIC+USB")
     MODSRC = {"IC-7300": (66, 67, _S), "IC-7300MK2": (84, 85, ("MIC", "USB", "ACC", "MIC+USB", "MIC+ACC", "LAN")), "IC-9700": (115, 116, _S + ("LAN",)),
-              "IC-705": (118, 119, ("MIC", "USB", "MIC+USB", "WLAN")), "IC-905": (126, 127, ("MIC", "USB", "MIC+USB", "LAN"))}
+              "IC-7610": (91, 92, _S + ("LAN",)), "IC-705": (118, 119, ("MIC", "USB", "MIC+USB", "WLAN")), "IC-905": (126, 127, ("MIC", "USB", "MIC+USB", "LAN"))}
 
     def step_ch(self, n):
         chs = self.profile["channels"]

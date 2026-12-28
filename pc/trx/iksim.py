@@ -1,7 +1,9 @@
 """Symulatory Icom (CI-V) i Kenwood (HF oraz TM/TH) – demo bez radia i testy.
 
 Każdy model przyjmuje tylko polecenia, które ma według danych modelu; resztę odrzuca tak jak radio (FA / '?;' / '?')."""
+import json
 import math
+import os
 import random
 import time
 
@@ -63,6 +65,10 @@ def _unle(b):
 
 def _unbe(b):
     return _unle(b[::-1])
+
+
+# radia z wyborem MAIN/SUB (07 D0/D1)
+MAINSUB = {"IC-9700", "IC-9100", "IC-910H", "IC-7610", "IC-7800", "IC-7851", "IC-7600", "IC-7760", "IC-821H", "IC-820H"}
 
 
 class CivSim(_Port):
@@ -139,7 +145,7 @@ class CivSim(_Port):
             return b"\x03" + _bcd_le(self._cur()["f"], n4)
         if c == 0x04 and not a:
             x = self._cur()
-            return b"\x04" + bytes([x["m"]]) + (b"" if d["m731"] else bytes([x["fil"]]))
+            return b"\x04" + bytes([d["fm"] if d.get("fm") and x["m"] == 5 else x["m"]]) + (b"" if d["m731"] else bytes([x["fil"]]))
         if c == 0x05 and len(a) in (4, 5, 6):
             f = _unle(a)
             if not self._fok(f):
@@ -149,7 +155,7 @@ class CivSim(_Port):
         if c == 0x06 and a:
             from .civ import MODES, DATA as DM
             names = d["modes"]
-            if MODES.get(a[0]) not in names:
+            if a[0] != d["fm"] if d.get("fm") and a[0] in (4, 5) else MODES.get(a[0]) not in names:
                 return None
             v["m"], v["d"] = a[0], 0
             if len(a) > 1:
@@ -160,13 +166,13 @@ class CivSim(_Port):
                 self.in_mem = False
             elif a[0] == 0xB0 and "XCHG" in ops:
                 self.vfo.reverse()
-            elif a[0] == 0xA0 and "CPY" in ops:
+            elif a[0] == d.get("eq", 0xA0) and "CPY" in ops:
                 self.vfo[1] = dict(v)
-            elif a[0] in (0, 1):
-                if (a[0] == 1) != getattr(self, "_b", False):
-                    self._b = a[0] == 1
+            elif a[0] in ((0xD0, 0xD1) if d.get("side") else () if d.get("novfob") else (0, 1)):
+                if (a[0] & 1 == 1) != getattr(self, "_b", False):
+                    self._b = a[0] & 1 == 1
                     self.vfo.reverse()
-            elif a[0] in (0xC0, 0xC1, 0xD0, 0xD1):
+            elif a[0] in (0xC0, 0xC1) and "DUAL_WATCH" in sf or a[0] in (0xD0, 0xD1) and self.m in MAINSUB:
                 return True
             else:
                 return None
@@ -204,7 +210,7 @@ class CivSim(_Port):
         if c == 0x11 and d["att"]:
             if not a:
                 return b"\x11" + bytes([self.att])
-            if _unbe(a[:1]) not in [0] + d["att"]:
+            if _unbe(a[:1]) not in ([0, 1] if d.get("attm") == "one" else range(len(d["att"]) + 1) if d.get("attm") == "idx" else [0] + d["att"]):
                 return None
             self.att = a[0]
             return True
@@ -233,6 +239,8 @@ class CivSim(_Port):
             ok = name in sf or (name == "PRE" and d["pre"]) or (name == "AGC" and d["agcl"]) or (name == "DTCS" and d["dcs"])
             if not ok:
                 return None
+            if len(a) == 1 and d.get("tonew") and name in ("TONE", "TSQL"):
+                return None
             if len(a) == 1:
                 return b"\x16" + a[:1] + bytes([self.fn.get(a[0], d["agcl"][-1][1] if name == "AGC" else 0)])
             if name == "AGC" and a[1] not in [x[1] for x in d["agcl"]] or name == "PRE" and a[1] > d["pre"]:
@@ -256,6 +264,8 @@ class CivSim(_Port):
         if c == 0x1B and a and (d["tone"] or d["tsql"]):
             k = {0: "tone", 1: "tsql", 2: "dtcs"}.get(a[0])
             if k == "dtcs" and not d["dcs"]:
+                return None
+            if len(a) == 1 and d.get("tonew"):
                 return None
             if len(a) == 1:
                 return b"\x1b" + a[:1] + b"\x00" + _bcd(getattr(self, k), 2)
@@ -345,14 +355,15 @@ class CivSim(_Port):
                 return None
             self.width = _unbe(a[1:2])
             return True
-        if s == (0x04 if self.m == "IC-7200" else 0x06) and d["data"]:
+        if s == (0x04 if self.m in ("IC-7200", "IC-703") else 0x06) and d["data"]:
             if len(a) == 1:
                 return bytes([0x1A, s, v["d"], v["fil"] if v["d"] else 0])
             v["d"] = a[1]
             return True
         if s == 0x05 and len(a) >= 3 and d.get("clock"):
             if len(a) == 3:
-                return b"\x1a" + a[:3] + self.menu.get(a[1:3], b"\x00")
+                date = _unbe(a[1:3]) == int(d["clock"][0])
+                return b"\x1a" + a[:3] + self.menu.get(a[1:3], b"\x20\x20\x01\x01" if date else b"\x00")
             self.menu[a[1:3]] = a[3:]
             return True
         return None
@@ -379,6 +390,18 @@ class CivSim(_Port):
             self.out += head + _bcd(i + 2, 1) + _bcd(mx, 1) + bytes(p) + b"\xfd"
 
 
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "defs", "formats_ken.json"), encoding="utf-8") as _f:
+    KEN_FORMATS = json.load(_f)                  # polecenie -> dozwolone postacie parametrów (z instrukcji Kenwooda)
+
+
+def ken_format_ok(model, c):
+    f = KEN_FORMATS.get(model)
+    if not f:
+        return True
+    a = c[2:]
+    return any(len(p) == len(a) and all(x == "." or x == y for x, y in zip(p, a)) for p in f.get(c[:2], []))
+
+
 class KenSim(_Port):
     """Kenwood HF."""
     def __init__(self, model):
@@ -393,6 +416,7 @@ class KenSim(_Port):
         b = rigs_ik.PROFILES[self.m]["bands"]
         f = next((x[3] for x in b if x[0] in ("20", "2")), b[0][3])
         self.old = self.m in OLDK
+        self.os, self.to, self.tn = 0, 0, 8      # TS-790
         self.big = self.m in ("TS-890S", "TS-990S")
         self.long = self.m in ("TS-2000", "TS-480SAT", "TS-480HX", "TS-590S", "TS-590SG")
         self.f = {"A": f, "B": f + 50_000}
@@ -404,6 +428,7 @@ class KenSim(_Port):
         self.on = True
         self.ai = False
         self.log = []
+        self.rejected = []                       # polecenia niezgodne z instrukcją
         p = rigs_ik.PROFILES[self.m]
         self.caps = p["caps"]
         L = {}                                  # polecenie -> szerokość parametru (rejestry proste)
@@ -425,17 +450,27 @@ class KenSim(_Port):
             if self.m == "TS-2000":
                 L.update({"OS": 1, "OF": 9, "DQ": 1, "QC": 3})
             if self.m in ("TS-870S",):
-                for k in ("CN", "CT", "TN", "TO"):
-                    L.pop(k)
+                for k in ("CN", "CT", "TN", "TO", "CA", "VG", "PT", "SH", "SL"):
+                    L.pop(k, None)
+                L.update({"BI": 1, "MN": 1, "MX": 1, "CG": 3, "IS": 5})
+            if self.m == "TS-2000" or self.m.startswith("TS-590"):
+                L.update({"BP": 3, "IS": 5})
+            if self.m.startswith("TS-590"):
+                L["NT"] = 2
+            if self.big:
+                L.update({"NB2": 1, "NL1": 3, "NL2": 3, "SC0": 1, "BP": 3, "AN": 4, "NT": 1})
+                if self.m == "TS-990S":
+                    L.update({"AN0": 4, "LK": 2, "CA": 1, "CK0": 10})
+                    L.pop("AN")
         if self.m == "TS-990S":
-            for k in ("NB1", "NR", "BC", "RL1", "PA", "RA", "GC", "RG", "TN", "CN", "TO"):
+            for k in ("NB1", "NR", "BC", "RL1", "RA", "GC", "RG", "TN", "CN", "TO", "SH0", "SL0", "NB2", "NL1", "NL2", "BP", "CA", "NT", "PA"):
                 w = L.pop(k)
-                L[k + "0"] = w
+                L["SH0" if k == "SH0" else "SL0" if k == "SL0" else k + "0"] = w
         self.reg = L
         for k in L:
             self.v[k] = {"PC": "050", "MG": "050", "KS": "020", "RG": "255", "RG0": "255", "TN": "08", "CN": "08", "TN0": "08", "CN0": "08", "RL": "05", "CK2": "060",
                          "RL1": "05", "RL10": "05", "GC": "1", "GC0": "1", "GT": "005" if self.m == "TS-2000" else "002" if not self.m.startswith("TS-480") else "001", "PL": "050050",
-                         "AN": "1", "EX0630000": "0", "EX0690000": "0", "OF": "000600000", "CK0": "261224120000"}.get(k, "0" * L[k])
+                         "AN": "1", "EX0630000": "0", "EX0690000": "0", "OF": "000600000", "CK0": "261224120000"[:L.get("CK0", 12)], "AN": "1000" if L[k] == 4 else "1", "AN0": "0100", "IS": " 0800", "PT": "0" * L[k], "NL": "001"}.get(k, "0" * L[k])
         self.ag = "128"
         self.sq = "000"
 
@@ -453,7 +488,11 @@ class KenSim(_Port):
                 elif c == "PS":
                     self.out += b"PS0;"
                 continue
-            r = self.do(c)
+            if not ken_format_ok(self.m, c):     # radio odpowiada ?; na zły zapis – test wypisuje takie polecenia
+                self.rejected.append(c)
+                r = False
+            else:
+                r = self.do(c)
             self.log.append((c, r))
             if r is False:
                 self.out += b"?;"
@@ -485,8 +524,8 @@ class KenSim(_Port):
             if self.rx == "2" and self.ch in self.mem:
                 fr = int(self.mem[self.ch][0][:11])
                 md = self.mem[self.ch][0][11]
-            return "IF%011d     %s%04d%s%s0%02d%d%s%s0%s0080" % (
-                fr, "-" if self.off < 0 else "+", abs(self.off), self.rit, self.xit, self.ch % 100, self.tx, md, self.rx, "1" if split else "0")
+            return "IF%011d%s%s%s0%02d%d%s%s0%s%s" % (
+                fr, ("0010%s%05d" if self.m == "TS-2000" else "     %s%04d") % ("-" if self.off < 0 else "+", abs(self.off)), self.rit, self.xit, self.ch % 100, self.tx, md, self.rx, "1" if split else "0", ("1" if self.to else "0") + "%02d%d" % (self.tn, self.os) if self.m == "TS-790" else "0080")
         if p in ("FR", "FT") and self.m == "TS-990S":
             return False
         if p == "FN" and self.m in FN_VFO or p == "FR" and self.m not in FN_VFO:
@@ -551,7 +590,7 @@ class KenSim(_Port):
         if p == "RF" and self.big and not a:
             return "RF%d%04d" % (self.off < 0, abs(self.off))
         if p == "SM":
-            full = {"TS-890S": 70, "TS-990S": 70, "TS-480SAT": 20, "TS-480HX": 20}.get(self.m, 30)
+            full = {"TS-890S": 70, "TS-990S": 70, "TS-480SAT": 20, "TS-480HX": 20, "TS-570D": 15, "TS-570S": 15}.get(self.m, 30)
             z = "" if self.m in ("TS-890S", "TS-570D", "TS-570S", "TS-870S") or self.old else "0"
             if a != z:
                 return False
@@ -560,12 +599,12 @@ class KenSim(_Port):
         if p == "RM" and self.caps["meter_tx"]:
             if a:
                 return None if self.big and len(a) == 2 else False
-            full = {"TS-890S": 70, "TS-990S": 70, "TS-480SAT": 10, "TS-480HX": 10}.get(self.m, 30)
+            full = {"TS-890S": 70, "TS-990S": 70, "TS-480SAT": 10, "TS-480HX": 10, "TS-570D": 8, "TS-570S": 8}.get(self.m, 30)
             return ["RM%d%04d" % (i, v * full // 100) for i, v in (((1, 40), (2, 10), (3, 30), (4, 60), (5, 60)) if self.big else ((1, 12), (2, 30), (3, 40)))]
         if p == "LK" and a and (self.old or not self.big):
             self.v["LK"] = a[0]
             return None
-        if p == "LK":
+        if p == "LK" and self.m != "TS-990S":
             return "LK" + self.v.get("LK", "0") + ("" if self.old or self.big or self.m in ("TS-870S", "TS-570D", "TS-570S") else "0")
         if p == "MC" and not self.big:
             if not a:
@@ -620,6 +659,11 @@ class KenSim(_Port):
             if a[0] == "0":
                 r[1] = body if self.long else "%011d0000 " % 0
             return None
+        if self.m == "TS-790" and p in ("OS", "TO", "TN", "CN", "CT"):
+            if a:
+                setattr(self, p.lower(), int(a))
+                return None
+            return p + ("%02d" if p == "CN" else "%d") % getattr(self, p.lower(), 0)
         if self.old:
             if p in ("UP", "DN", "AI", "SC"):
                 return None
@@ -633,7 +677,7 @@ class KenSim(_Port):
         if p == "AC":
             if not a:
                 return "AC" + self.v.get("AC", "000")
-            if len(a) != (2 if self.m == "TS-870S" else 3):
+            if len(a) != (2 if self.m in ("TS-870S", "TS-570D", "TS-570S") else 3):
                 return False
             a = a if len(a) == 3 else "0" + a
             self.v["AC"] = a[:2] + "0"
@@ -647,6 +691,8 @@ class KenSim(_Port):
             if p == "VV":
                 self.f["B"] = self.f["A"]
             return None
+        if self.m == "TS-990S" and c in ("PA", "BP", "CN"):
+            return c + "0" + self.v[c + "0"]
         for k in sorted(self.reg, key=len, reverse=True):
             if c.startswith(k):
                 a = c[len(k):]

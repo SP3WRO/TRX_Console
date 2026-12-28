@@ -9,7 +9,9 @@ import logging
 import threading
 import time
 
+from . import port as portmod
 from . import rigs
+from .menudefs import CTCSS, DCS
 from .oldcat_defs import DEFS
 
 log = logging.getLogger("oldcat")
@@ -38,6 +40,8 @@ def from_bcd_be(b):
 def decode_freq(data, dec):
     if dec == "bcd_be_10":
         return from_bcd_be(data[:4]) * 10
+    if dec == "bcd_be_1":
+        return from_bcd_be(data[:5])
     if dec == "bcd_le_10":
         return from_bcd_be(data[:4][::-1]) * 10
     if dec == "bin_be_10":
@@ -65,22 +69,35 @@ def s_raw_from_units(n):
     return int(round(130 + (n - 9) * (125 / 6)))
 
 
-def open_serial(port, baud, stopbits=2):
+def interp(tab, x):
+    if x <= tab[0][0]:
+        return tab[0][1]
+    for (x0, y0), (x1, y1) in zip(tab, tab[1:]):
+        if x <= x1:
+            return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+    return tab[-1][1]
+
+
+def open_serial(port, baud, stopbits=2, plan=(0, 1, False)):
     if port.upper().startswith("SIM"):
         from .oldsim import OldSimSerial
         model = port.split(":", 1)[1] if ":" in port else "FT-817"
         return OldSimSerial(model)
-    import serial
-    return serial.Serial(port=port, baudrate=baud, bytesize=8, parity="N",
-                         stopbits=2 if stopbits == 2 else 1, timeout=0.3,
-                         write_timeout=1, rtscts=False, dsrdtr=False)
+    return portmod.open_port(port, baud, stopbits, *plan, timeout=0.3)
+
+
+def port_is_sim(ser):
+    return type(ser).__name__ == "OldSimSerial"
 
 
 class OldCatEngine:
     protocol = "old"
 
-    def __init__(self, on_change=None, overrides=None):
+    def __init__(self, on_change=None, overrides=None, settings=None):
         self.on_change = on_change or (lambda d: None)
+        self.settings = settings if settings is not None else {}
+        self.pttl = None
+        self._plan = (0, 1, False)
         self.overrides = overrides or {}
         self.ser = None
         self.profile = None
@@ -102,53 +119,146 @@ class OldCatEngine:
         self.sleeping = False
         self._vfo_b = False
         self._tx_off = False
+        self._full = False           # FT-990 ze starym oprogramowaniem: zawsze cały blok danych
+        self._next_read = 0
+        self._miss = {}
+        self._want_split = None      # FT-890: instrukcja podaje odwrotne znaczenie parametru SPLIT niż w bliźniaczych modelach
 
     # ------------------------------------------------------------ połączenie
-    def connect(self, port, baud=0, model="auto", stopbits=2):
+    def connect(self, port, baud=0, model="auto", stopbits=0, quick=False):
         self.disconnect()
         if model not in DEFS:
             raise CatError("Stare radia (protokół binarny) nie odpowiadają na zapytanie ID – wybierz model "
                            "ręcznie w Ustawieniach.")
         self.model = model
         self.d = DEFS[model]
-        self.profile = dict(rigs.PROFILES[model])
-        b = baud or self.profile["baud"]
+        self.profile = dict(rigs.PROFILES[model], caps=dict(rigs.PROFILES[model]["caps"]))
+        rd = self.d.get("read")
+        self._full, self._next_read, self._miss, self._vfo_b = False, 0, {}, False
+        first = self.profile["baud"]
+        bauds = [baud] if baud else [first] + [x for x in self.d.get("bauds", ()) if x != first]
+        tries = portmod.attempts(self.settings, port, model, "old", bauds, stopbits, self.d.get("stopbits", 2), quick=quick)
+        if not rd:                      # radio nic nie odsyła: nie ma jak sprawdzić, więc typowe ustawienie albo wybór użytkownika
+            pl = portmod.line_plans("old", self.settings)
+            ok = portmod.recall(self.settings, port, model)
+            want = (ok["rts"], ok["dtr"]) if ok else (0, 1)
+            tries = [(baud or first, portmod.stop_bits(stopbits, self.d.get("stopbits", 2)), next((p for p in pl if p[:2] == want), pl[0]))]
+        if port.upper().startswith("SIM"):
+            tries = tries[:1]
+        cur = st0 = None
+        for b, st, plan in tries:
+            if cur != (b, st, plan[2]):
+                self._shut()
+                try:
+                    self.ser = open_serial(port, b, st, plan)
+                except Exception as e:
+                    raise CatError("Nie można otworzyć %s: %s" % (port, e))
+                cur = (b, st, plan[2])
+            else:
+                portmod.set_lines(self.ser, plan)
+            portmod.wait_lines()
+            try:
+                self.ser.reset_input_buffer()
+            except Exception:
+                pass
+            try:
+                if "cat_on" in self.d["cmds"]:
+                    self._send(self.d["cmds"]["cat_on"])
+                    time.sleep(0.1)
+                st0 = self._read_status() if rd else b""
+            except CatError as e:
+                log.info("%s @ %d: %s", port, b, e)
+                st0, cur = None, None
+            if st0 is not None and (not rd or self._plausible(st0)):
+                break
+            st0 = None
+        if st0 is None and rd.get("opt"):        # starsza wersja tego radia nie odsyła danych: sterowanie w ciemno
+            self.d = dict(self.d, read=None, flags=None, meter=None)
+            self.profile["caps"].update(read_back=False, meters=[])
+            rd = None
+            ok = portmod.recall(self.settings, port, model)
+            b, st, plan = baud or first, tries[0][1], next((t[2] for t in tries if t[2][:2] == ((ok or {}).get("rts", 0), (ok or {}).get("dtr", 1))), tries[0][2])
+            self._shut()
+            try:
+                self.ser = open_serial(port, b, st, plan)
+            except Exception as e:
+                raise CatError("Nie można otworzyć %s: %s" % (port, e))
+            st0 = b""
+            self.on_change({"info": "%s nie odsyła danych – program steruje w ciemno i pokazuje ostatnie ustawienia. Sprawdź, czy radio reaguje." % model})
+        if st0 is None:
+            self._shut()
+            raise CatError("Radio %s nie odpowiada (%s bd). Sprawdź prędkość CAT (menu radia), kabel i czy radio jest włączone."
+                           % (model, ", ".join(map(str, bauds))))
+        self._plan = plan
+        self.port = port
         try:
-            self.ser = open_serial(port, b, stopbits or self.d.get("stopbits", 2))
+            self.pttl = portmod.PttLine(self.settings, self.ser, port) if rigs.can_tx(model) else None
         except Exception as e:
-            raise CatError("Nie można otworzyć %s: %s" % (port, e))
-        try:
-            self.ser.reset_input_buffer()
-        except Exception:
-            pass
-        if "cat_on" in self.d["cmds"]:
-            self._send(self.d["cmds"]["cat_on"])
-            time.sleep(0.1)
+            self._shut()
+            raise CatError("Nie można otworzyć portu PTT %s: %s" % (self.settings.get("ptt_port"), e))
+        if self.pttl and self.pttl.line:
+            self.profile["caps"]["ptt"] = True
         if self._tx_off and "ptt_off" in self.d["cmds"]:     # poprzednie połączenie zerwane przy nadawaniu
             self._send(self.d["cmds"]["ptt_off"])
-        rd = self.d.get("read")
-        if rd:
-            data = self._read_status()
-            if not data:
-                try:
-                    self.ser.close()
-                except Exception:
-                    pass
-                self.ser = None
-                raise CatError("Radio %s nie odpowiada na %s bd. Sprawdź prędkość CAT (menu radia), kabel i "
-                               "czy radio jest włączone." % (model, b))
-        self.port = port
         self.state = {"connected": True, "model": model, "model_name": self.profile["name"], "radio_id": "",
-                      "baud": b, "port": port, "power_on": True, "tx": False, "freq_a": 0, "freq_b": 0,
-                      "mode_a": self.profile["modes"][0], "split": False, "read_back": bool(rd)}
+                      "baud": b, "stop": st, "lines": portmod.plan_text(plan), "port": port, "power_on": True, "tx": False,
+                      "freq_a": 0, "freq_b": 0, "mode_a": self.profile["modes"][0], "split": False, "read_back": bool(rd)}
         if rd:
             self._apply_status(self._read_status() or b"")
+            self._line_keys_tx()
+            portmod.remember(self.settings, port, model, {"baud": b, "stop": st, "rts": self._plan[0], "dtr": self._plan[1]})
         self._stop.clear()
         self._thread = threading.Thread(target=self._run, name="oldcat", daemon=True)
-        self._thread.start()
         self.on_change(dict(self.state, profile=self.public_profile()))
-        log.info("Połączono (protokół binarny) z %s na %s @ %d", model, port, b)
+        self._thread.start()
+        log.info("Połączono (protokół binarny) z %s na %s @ %d 8N%d, %s", model, port, b, st, portmod.plan_text(self._plan))
         return self.state
+
+    def _shut(self):
+        if self.pttl:
+            self.pttl.close()
+            self.pttl = None
+        if self.ser:
+            try:
+                self.ser.close()
+            except Exception:
+                pass
+        self.ser = None
+
+    def _plausible(self, data):
+        """Przy złej prędkości mogą przyjść przypadkowe bajty - częstotliwość i tryb muszą mieć sens."""
+        rd = self.d["read"]
+        try:
+            f = decode_freq(data[rd["freq_off"]:], rd["freq_dec"])
+            mb = data[rd["mode_off"]]
+        except (IndexError, ValueError):
+            return False
+        if rd["freq_dec"] == "bcd_be_1" and data[rd["freq_off"]]:      # pierwszy bajt bloku częstotliwości jest zawsze zerem
+            return False
+        if any(b >> 4 > 9 or b & 15 > 9 for b in data[rd["freq_off"]:rd["freq_off"] + 4]) and rd["freq_dec"].startswith("bcd"):
+            return False
+        return 30_000 <= f <= 1_300_000_000 and (mb & rd.get("mode_mask", 0xFF)) in rd["mode_map"]
+
+    def _line_keys_tx(self):
+        """FT-817/857/897/847: jeżeli po podniesieniu linii radio nadaje, interfejs ma w niej PTT - opuść ją."""
+        c = self.d["cmds"]
+        if "read_tx" not in c or not (self._plan[0] or self._plan[1]):
+            return
+        r, d, _ = self._plan
+
+        def keyed():
+            x = self._send(c["read_tx"], read=1)
+            return bool(x) and not x[0] & 0x80
+        if not keyed():
+            return
+        for p in ((0, d, False), (r, 0, False), (0, 0, False)):
+            portmod.set_lines(self.ser, p)
+            time.sleep(0.15)
+            if not keyed():
+                log.warning("Linia portu włącza nadawanie - zostaje opuszczona")
+                self._plan = p
+                self.state["lines"] = portmod.plan_text(p)
+                return
 
     def public_profile(self):
         return rigs.public_profile(self.model, self.profile)
@@ -165,10 +275,9 @@ class OldCatEngine:
                     self._send(self.d["cmds"]["ptt_off"])
                 if "cat_off" in self.d["cmds"]:
                     self._send(self.d["cmds"]["cat_off"])
-                self.ser.close()
             except Exception:
                 pass
-        self.ser = None
+        self._shut()
         was = self.state.get("connected")
         self.state = {"connected": False}
         if was:
@@ -190,16 +299,33 @@ class OldCatEngine:
     def _send(self, block, read=0):
         with self._io:
             try:
-                self.ser.write(block)
+                gap, post = self.d.get("gap", (0, 0))
+                if port_is_sim(self.ser):
+                    gap = post = 0
+                if gap:
+                    for i in range(len(block)):
+                        self.ser.write(block[i:i + 1])
+                        time.sleep(gap / 1000.0)
+                else:
+                    self.ser.write(block)
                 self._raw("TX", block)
                 if self.d["family"] == "767":
-                    echo = self.ser.read(5)
-                    self.ser.write(self.d["cmds"]["ack"])
-                    self.ser.read(86)              # blok statusu po ACK – pomijamy
-                    if echo != block:
+                    for _ in range(3):             # instrukcja: gdy echo się nie zgadza, wyślij blok jeszcze raz
+                        echo = self.ser.read(5)
+                        if echo == block:
+                            break
                         log.debug("767: echo %r != %r", echo, block)
-                    return None
-                time.sleep(0.02)
+                        if not echo:
+                            return None
+                        self.ser.reset_input_buffer()
+                        self.ser.write(block)
+                    self.ser.write(self.d["cmds"]["ack"])
+                    rs = self.d["resp"]
+                    data = self.ser.read(rs.get((block[4], block[3] >> 4)) or rs.get(block[4], 5))
+                    if read:
+                        self._raw("RX", data)
+                    return data if read else None
+                time.sleep(max(0.02, post / 1000.0) if not read else 0.005)
                 if read:
                     data = self.ser.read(read)
                     if data:
@@ -214,10 +340,23 @@ class OldCatEngine:
         rd = self.d.get("read")
         if not rd:
             return None
-        data = self._send(rd["cmd"], read=rd["len"])
-        if not data or len(data) < rd["len"]:
+        if time.monotonic() < self._next_read:
+            return b""
+        n, off = rd["full"] if self._full else (rd["len"], 0)
+        data = self._send(rd["cmd"], read=n)
+        self._next_read = time.monotonic() + (rd.get("every", 0) if not self._full else 5.0)
+        if data and "full" in rd and not self._full:
+            time.sleep(0.03)
+            if getattr(self.ser, "in_waiting", 0) > 8:      # przyszło więcej, niż proszono: stare oprogramowanie radia
+                n, off = rd["full"]
+                data += self.ser.read(n - len(data))
+                self._full = len(data) >= n
+                log.info("%s: radio odsyła zawsze pełny blok %d bajtów", self.model, n)
+        if not data or len(data) < n:
             return None
-        return data
+        if rd.get("rev"):
+            data = data[::-1]
+        return data[off:off + rd["len"]]
 
     # ------------------------------------------------------------ pętla
     def _queue(self, key, block):
@@ -252,7 +391,9 @@ class OldCatEngine:
                 self._drain()
                 if not self.paused and self.d.get("read"):
                     data = self._read_status()
-                    if data is None:
+                    if data == b"":
+                        pass                      # jeszcze nie pora na kolejny odczyt
+                    elif data is None:
                         fails += 1
                         if fails == 8:
                             self.on_change({"power_on": False, "sleeping": True,
@@ -263,17 +404,14 @@ class OldCatEngine:
                         fails = 0
                         self._apply_status(data)
                     self._meters()
+                    self._flags()
             except CatError as e:
                 fails += 1
                 log.warning("CAT (binarny) błąd: %s", e)
                 if fails > 20:
                     self.state["connected"] = False
                     self._tx_off = self._tx_off or bool(self.state.get("tx"))
-                    try:
-                        self.ser.close()
-                    except Exception:
-                        pass
-                    self.ser = None
+                    self._shut()
                     self.on_change({"connected": False, "lost": True, "error": "Utracono połączenie z radiem: %s" % e})
                     return
             self._wake.wait(self.poll_interval)
@@ -293,23 +431,81 @@ class OldCatEngine:
             return
         ch = {}
         try:
-            f = decode_freq(data[rd["freq_off"]:], rd["freq_dec"])
+            # "b_off": odpowiedź zawiera oba VFO; bez niego radio podaje to VFO, na którym akurat pracuje (pokazywane jako główne)
+            o, b = 0, rd.get("b_off")
+            if b:
+                g = decode_freq(data[(0 if self._vfo_b else b) + rd["freq_off"]:], rd["freq_dec"])
+                if 30_000 <= g <= 1_300_000_000:
+                    self._set(ch, "freq_b", g)
+                o = b if self._vfo_b else 0
+            f = decode_freq(data[o + rd["freq_off"]:], rd["freq_dec"])
             if 30_000 <= f <= 1_300_000_000:
-                self._set(ch, "freq_b" if self._vfo_b else "freq_a", f)
-                if not self._vfo_b:
-                    self._set(ch, "band", rigs.band_of(self.profile, f))
-            mb = data[rd["mode_off"]]
+                self._set(ch, "freq_a", f)
+                self._set(ch, "band", rigs.band_of(self.profile, f))
+            mb = data[o + rd["mode_off"]]
             if "mode_mask" in rd:
                 mb &= rd["mode_mask"]
             m = rd["mode_map"].get(mb)
             if m:
                 self._set(ch, "mode_a", m)
+            self._bits(ch, rd.get("map"), data)
         except (IndexError, ValueError):
             pass
         if ch:
             self.on_change(ch)
 
+    def _bits(self, ch, mp, data):
+        for k, (i, m) in (mp or {}).items():
+            on = bool(data[i] & m)
+            if k == "tx" and self._tx_off:
+                if on and "ptt_off" in self.d["cmds"]:
+                    with self._plock:
+                        self._pending.setdefault("TX", self.d["cmds"]["ptt_off"])
+                elif not on:
+                    self._tx_off = False
+            self._set(ch, k, on)
+
+    def _opt_read(self, k, q):
+        """Odczyt dodatkowy (flagi, S-metr): po trzech brakach odpowiedzi przestajemy pytać."""
+        if self._miss.get(k, 0) >= 3:
+            return None
+        d = self._send(q["cmd"], read=q["len"])
+        if not d or len(d) < q["len"]:
+            self._miss[k] = self._miss.get(k, 0) + 1
+            return None
+        self._miss[k] = 0
+        return d
+
+    def _flags(self):
+        q = self.d.get("flags")
+        if not q or self._full:
+            return
+        d = self._opt_read("flags", q)
+        if d:
+            ch = {}
+            self._bits(ch, q["map"], d)
+            if ch:
+                self.on_change(ch)
+            w = self._want_split
+            if w and time.monotonic() > w[1]:        # flaga radia pokazuje, czy SPLIT zadziałał; jeżeli odwrotnie – zamień znaczenie
+                self._want_split = None
+                i, m = q["map"]["split"]
+                if bool(d[i] & m) != w[0] and not getattr(self, "_split_inv", False):
+                    self._split_inv = True
+                    self._queue("split", self.d["cmds"]["split_off" if w[0] else "split_on"])
+
     def _meters(self):
+        q = self.d.get("meter")
+        if q and not self.state.get("tx") and not self._full:
+            d = self._opt_read("meter", q)
+            if d:
+                from .rigs_ik import s_from_db
+                raw = s_from_db(interp(q["cal"], d[q["off"]]))
+                ch = {}
+                self._set(ch, "s_raw", raw)
+                self._set(ch, "s_text", rigs.s_text(raw))
+                if ch:
+                    self.on_change(ch)
         if self.d.get("smeter") != "e7":
             return
         c = self.d["cmds"]
@@ -407,14 +603,30 @@ class OldCatEngine:
 
     def ptt(self, on):
         c = self.d["cmds"]
-        if "ptt_on" not in c:
+        line = self.pttl and self.pttl.line
+        if "ptt_on" not in c and not line:
             return False
+        if line:
+            try:
+                self.pttl.set(on)
+            except Exception as e:
+                self.last_error = "PTT: %s" % e
+                if on:
+                    self.on_change({"error": "Nie udało się włączyć nadawania linią %s: %s" % (line.upper(), e)})
+                    return False
         self.state["tx"] = bool(on)
         self.hold("tx", t=0.6)
         self.on_change({"tx": bool(on)})
+        if line:
+            self._tx_off = False
+            return True
         self._tx_off = not on
         self._queue("TX", c["ptt_on"] if on else c["ptt_off"])
         return True
+
+    def reads_tx(self):
+        rd = self.d.get("read") or {}
+        return self.d.get("smeter") == "e7" or bool(self.d.get("flags")) or "tx" in (rd.get("map") or {})
 
     def set_level(self, name, v):
         return False
@@ -427,11 +639,21 @@ class OldCatEngine:
         key = {"split": "split", "lock": "lock", "rit": "clar", "atu": "tuner"}.get(name)
         if name == "power_on":
             return self.power(on)
+        if key and key + "_toggle" in c:         # FT-767GX: tylko przełączanie, więc wysyłamy, gdy stan jest inny
+            if bool(self.state.get(name)) != on:
+                self.state[name] = on
+                self.hold(name, t=1.5)
+                self.on_change({name: on})
+                self._queue(name, c[key + "_toggle"])
+            return True
         if not key or (key + "_on") not in c:
             return False
         self.state[name] = on
         self.hold(name)
         self.on_change({name: on})
+        if name == "split" and self.model == "FT-890":
+            self._want_split = [on, time.monotonic() + 1.5]
+            on = on != getattr(self, "_split_inv", False)
         self._queue(name, c[key + ("_on" if on else "_off")])
         return True
 
@@ -461,22 +683,51 @@ class OldCatEngine:
             return True
         return False
 
-    def set_repeater(self, shift=None, offset_hz=None, tone_mode=None, ctcss=None):
+    def set_repeater(self, shift=None, offset_hz=None, tone_mode=None, ctcss=None, dcs=None):
         """Przemiennik w VFO (FM): kierunek, offset, ton – tylko modele, które to mają."""
         c = self.d["cmds"]
+        st = {}
         if shift is not None:
+            st["rpt_shift"] = int(shift)
             k = {0: "rpt_simplex", 1: "rpt_plus", 2: "rpt_minus"}[int(shift)]
             if k in c:
                 self._queue("OS", c[k])
         if offset_hz and isinstance(c.get("rpt_offset"), int):
-            self._queue("OF", bcd_be(int(offset_hz) // 10) + bytes([c["rpt_offset"]]))
+            enc = bcd_be if self.d["family"] == "817" else bcd_le
+            self._queue("OF", enc(int(offset_hz) // 10) + bytes([c["rpt_offset"]]))
         if ctcss and isinstance(c.get("ctcss_tone"), int):
-            t = int(round(float(ctcss) * 10))
-            self._queue("CN", bcd_be(t, 4) + b"\x00\x00" + bytes([c["ctcss_tone"]]))
+            codes = self.d.get("tone_codes")
+            if codes:                            # FT-847 i FT-100: numer tonu z tabeli radia
+                code = codes[min(codes, key=lambda x: abs(x - float(ctcss)))]
+                arg = bytes([code, 0, 0, 0]) if self.d["family"] == "817" else bytes([0, 0, 0, code])
+            else:
+                arg = bcd_be(int(round(float(ctcss) * 10)), 4) + b"\x00\x00"
+            self._queue("CN", arg + bytes([c["ctcss_tone"]]))
+        if dcs and isinstance(c.get("dcs_code"), int) and int(dcs) in DCS:
+            arg = bytes([0, 0, 0, DCS.index(int(dcs))]) if self.d.get("dcs_index") else bcd_be(int(dcs), 4) + b"\x00\x00"
+            self._queue("DC", arg + bytes([c["dcs_code"]]))
         if tone_mode is not None:
             k = {0: "tone_off", 1: "tone_tsql", 2: "tone_enc", 3: "tone_dcs"}.get(int(tone_mode))
             if k in c:
+                st["tone_mode"] = int(tone_mode)
                 self._queue("CT", c[k])
+        if ctcss:
+            st["tone"] = min(range(len(CTCSS)), key=lambda i: abs(CTCSS[i] - float(ctcss)))
+        self.state.update(st)                    # radio nie odsyła tych ustawień – pokazujemy to, co zostało wysłane
+        self.on_change(st)
+        return True
+
+    def fm_item(self, item, v):
+        """Panel FM (te same identyfikatory co w oknie RADIO nowszych modeli)."""
+        v = int(v)
+        if item == "os":
+            return self.set_repeater(shift=v)
+        if item == "ct":
+            i = self.state.get("tone")
+            return self.set_repeater(tone_mode=v, ctcss=CTCSS[i] if v in (1, 2) and i is not None else None)
+        if item == "cn":
+            return self.set_repeater(ctcss=CTCSS[v])
+        return False
 
     def clar_step(self, hz):
         return False
@@ -520,12 +771,13 @@ class OldCatEngine:
     query_set = ask
 
 
-def power_on_port(port, model, baud=0):
+def power_on_port(port, model, baud=0, settings=None):
     """Włączenie starego radia (FT-817/818/857/897), gdy program nie jest z nim połączony."""
     d = DEFS[model]
     from . import rigs as _r
-    ser = open_serial(port if not port.upper().startswith("SIM") else "SIM:" + model, baud or _r.PROFILES[model]["baud"],
-                      d.get("stopbits", 2))
+    ok = portmod.recall(settings, port, model) or {}
+    ser = open_serial(port if not port.upper().startswith("SIM") else "SIM:" + model, baud or ok.get("baud") or _r.PROFILES[model]["baud"],
+                      d.get("stopbits", 2), (ok.get("rts", 0), ok.get("dtr", 1), False))
     try:
         if "wake" in d:
             ser.write(d["wake"])

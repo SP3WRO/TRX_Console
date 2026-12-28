@@ -30,7 +30,9 @@ data class Profile(
     fun capNew(k: String) = caps.has(k) && cap(k)
     /** Zakres suwaka podany przez PC (caps.lvl) albo domyślny. */
     fun level(k: String, lo: Float, hi: Float): Pair<Float, Float> {
-        val a = caps.optJSONObject("lvl")?.optJSONArray(k) ?: return lo to hi
+        // Yaesu podaje samą górną granicę (np. squelch FTDX1200 0–255)
+        val a = caps.optJSONObject("lvl")?.optJSONArray(k)
+            ?: return lo to capInt((if (k == "nr_level") "nr" else k) + "_max", hi.toInt()).toFloat()
         return a.optDouble(0).toFloat() to a.optDouble(1).toFloat()
     }
     /** Czy radio ma funkcję. Brak klucza (starszy TRX Console) = tak. Pusta lista = nie. */

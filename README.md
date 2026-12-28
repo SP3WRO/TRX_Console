@@ -32,7 +32,7 @@ All 144 models with bands, PTT, memories and other functions: **[full table](doc
 <details>
 <summary><b>Yaesu</b> (33)</summary>
 
-FTDX10, FT-991A, FT-991, FT-891, FTDX101D, FTDX101MP, FT-710, FTX-1, FTDX3000, FTDX1200, FT-950, FT-2000 / FT-2000D, FTDX5000, FTDX9000 (D/MP/Contest), FT-450D, FT-450, FT-817 / FT-817ND, FT-818ND, FT-857 / FT-857D, FT-897 / FT-897D, FT-847, FT-100 / FT-100D, FT-920, FT-1000MP / MARK-V / Field, FT-1000D, FT-990, FT-900, FT-890, FT-840, FT-747GX, FT-757GX / GXII, FT-767GX, FT-736R
+FTDX10, FT-991A, FT-991, FT-891, FTDX101D, FTDX101MP, FT-710, FTX-1, FTDX3000, FTDX1200, FT-950, FT-2000 / FT-2000D, FTDX5000, FTDX9000 (D/MP/Contest), FT-450D, FT-450, FT-817 / FT-817ND, FT-818ND, FT-857 / FT-857D, FT-897 / FT-897D, FT-847, FT-100 / FT-100D, FT-920, FT-1000MP / MARK-V / Field, FT-1000D, FT-990, FT-900, FT-890, FT-840, FT-747GX, FT-757GXII (FT-757GX), FT-767GX, FT-736R
 
 </details>
 
@@ -71,10 +71,10 @@ The screenshots were taken with the built-in radio simulator.
 
 | Where | How |
 |---|---|
-| **Windows** | Unpack `TRX-Console-2.4.2-Windows-exe.zip` and run `TRX Console by SP3WRO.exe`. The program is [not signed yet](CODE_SIGNING.md): if SmartScreen stops it, choose *More info → Run anyway*. |
-| **Windows, from source** | Install [Python 3.11+](https://www.python.org/downloads/) (tick *Add to PATH*), unpack `TRX-Console-2.4.2-Windows.zip` and run `pc\start.bat`. |
-| **Linux server** | Unpack `TRX-Console-2.4.2-Linux.tar.gz`, then `cd TRX-Console-2.4.2-Linux/linux && sudo ./install.sh`. |
-| **Android 8+** | Install `TRX-Remote-2.4.2.apk`, press **SEARCH** and enter the PIN shown by TRX Console. |
+| **Windows** | Unpack `TRX-Console-2.4.3-Windows-exe.zip` and run `TRX Console by SP3WRO.exe`. The program is [not signed yet](CODE_SIGNING.md): if SmartScreen stops it, choose *More info → Run anyway*. |
+| **Windows, from source** | Install [Python 3.11+](https://www.python.org/downloads/) (tick *Add to PATH*), unpack `TRX-Console-2.4.3-Windows.zip` and run `pc\start.bat`. |
+| **Linux server** | Unpack `TRX-Console-2.4.3-Linux.tar.gz`, then `cd TRX-Console-2.4.3-Linux/linux && sudo ./install.sh`. |
+| **Android 8+** | Install `TRX-Remote-2.4.3.apk`, press **SEARCH** and enter the PIN shown by TRX Console. |
 
 No radio at hand? Choose the port `SIM` and any model to try everything on a simulator.
 
@@ -85,7 +85,7 @@ You can also start without a release: *Code → Download ZIP* contains the Windo
 ### Before you transmit
 
 - **Icom and Kenwood support has been tested on simulators only**, not on real radios. Make the first transmission into a dummy load at low power and check that the radio returns to receive.
-- For 85 of the 111 Icom and Kenwood models the command set comes from [hamlib](https://github.com/Hamlib/Hamlib) tables, not from a manufacturer's command manual. If the radio rejects a command, its button disappears.
+- For 53 of the 144 models (3 Yaesu, 50 Icom and Kenwood) the command set comes from [hamlib](https://github.com/Hamlib/Hamlib) tables, because no command manual was found. The other 91 were checked against the manufacturer's manual. If the radio rejects a command, its button disappears.
 - Remote access works in the local network only. Do not forward the ports on your router; from outside use a VPN such as WireGuard.
 
 Do you own one of these radios? [Fill in a short report](../../issues/new/choose): it is the best way to help.
@@ -118,7 +118,7 @@ Wszystkie 144 modele z pasmami, PTT, pamięciami i innymi funkcjami: **[pełna t
 <details>
 <summary><b>Yaesu</b> (33)</summary>
 
-FTDX10, FT-991A, FT-991, FT-891, FTDX101D, FTDX101MP, FT-710, FTX-1, FTDX3000, FTDX1200, FT-950, FT-2000 / FT-2000D, FTDX5000, FTDX9000 (D/MP/Contest), FT-450D, FT-450, FT-817 / FT-817ND, FT-818ND, FT-857 / FT-857D, FT-897 / FT-897D, FT-847, FT-100 / FT-100D, FT-920, FT-1000MP / MARK-V / Field, FT-1000D, FT-990, FT-900, FT-890, FT-840, FT-747GX, FT-757GX / GXII, FT-767GX, FT-736R
+FTDX10, FT-991A, FT-991, FT-891, FTDX101D, FTDX101MP, FT-710, FTX-1, FTDX3000, FTDX1200, FT-950, FT-2000 / FT-2000D, FTDX5000, FTDX9000 (D/MP/Contest), FT-450D, FT-450, FT-817 / FT-817ND, FT-818ND, FT-857 / FT-857D, FT-897 / FT-897D, FT-847, FT-100 / FT-100D, FT-920, FT-1000MP / MARK-V / Field, FT-1000D, FT-990, FT-900, FT-890, FT-840, FT-747GX, FT-757GXII (FT-757GX), FT-767GX, FT-736R
 
 </details>
 
@@ -154,10 +154,10 @@ Zrzuty pochodzą z wbudowanego symulatora radia.
 
 | Gdzie | Jak |
 |---|---|
-| **Windows** | Rozpakuj `TRX-Console-2.4.2-Windows-exe.zip` i uruchom `TRX Console by SP3WRO.exe`. Program [nie jest jeszcze podpisany](CODE_SIGNING.md): jeśli SmartScreen go zatrzyma, wybierz *Więcej informacji → Uruchom mimo to*. |
-| **Windows, ze źródeł** | Zainstaluj [Pythona 3.11+](https://www.python.org/downloads/) (zaznacz *Add to PATH*), rozpakuj `TRX-Console-2.4.2-Windows.zip` i uruchom `pc\start.bat`. |
-| **Serwer Linux** | Rozpakuj `TRX-Console-2.4.2-Linux.tar.gz`, potem `cd TRX-Console-2.4.2-Linux/linux && sudo ./install.sh`. |
-| **Android 8+** | Zainstaluj `TRX-Remote-2.4.2.apk`, naciśnij **SZUKAJ** i wpisz PIN z TRX Console. |
+| **Windows** | Rozpakuj `TRX-Console-2.4.3-Windows-exe.zip` i uruchom `TRX Console by SP3WRO.exe`. Program [nie jest jeszcze podpisany](CODE_SIGNING.md): jeśli SmartScreen go zatrzyma, wybierz *Więcej informacji → Uruchom mimo to*. |
+| **Windows, ze źródeł** | Zainstaluj [Pythona 3.11+](https://www.python.org/downloads/) (zaznacz *Add to PATH*), rozpakuj `TRX-Console-2.4.3-Windows.zip` i uruchom `pc\start.bat`. |
+| **Serwer Linux** | Rozpakuj `TRX-Console-2.4.3-Linux.tar.gz`, potem `cd TRX-Console-2.4.3-Linux/linux && sudo ./install.sh`. |
+| **Android 8+** | Zainstaluj `TRX-Remote-2.4.3.apk`, naciśnij **SZUKAJ** i wpisz PIN z TRX Console. |
 
 Nie masz radia pod ręką? Wybierz port `SIM` i dowolny model, a sprawdzisz wszystko na symulatorze.
 
@@ -168,7 +168,7 @@ Możesz też pobrać sam kod: *Code → Download ZIP* zawiera program na Windows
 ### Zanim nadasz
 
 - **Obsługa Icomów i Kenwoodów jest sprawdzona tylko na symulatorach**, nie na prawdziwych radiach. Pierwsze nadawanie zrób na sztuczne obciążenie i z małą mocą, i sprawdź, czy radio wraca na odbiór.
-- Dla 85 ze 111 modeli Icom i Kenwood zestaw poleceń pochodzi z tabel [hamlib](https://github.com/Hamlib/Hamlib), a nie z instrukcji poleceń producenta. Jeśli radio odrzuci polecenie, przycisk zniknie.
+- Dla 53 ze 144 modeli (3 Yaesu, 50 Icom i Kenwood) zestaw poleceń pochodzi z tabel [hamlib](https://github.com/Hamlib/Hamlib), bo nie znaleziono instrukcji poleceń. Pozostałe 91 sprawdzono z instrukcją producenta. Jeśli radio odrzuci polecenie, przycisk zniknie.
 - Zdalny dostęp działa tylko w sieci lokalnej. Nie przekierowuj portów na routerze; spoza domu użyj VPN, np. WireGuard.
 
 Masz takie radio? [Wypełnij krótkie zgłoszenie](../../issues/new/choose): to najlepsza pomoc dla projektu.

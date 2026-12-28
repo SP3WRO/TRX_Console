@@ -25,6 +25,23 @@ try:
 except OSError:
     _CMDSETS = {"cmds": {}, "source": {}}
 
+# Długości poleceń (zapis, odczyt, odpowiedź; bez ';', -1 = zmienna) spisane z tabel instrukcji CAT.
+# Wzorzec dla katalogu funkcji, symulatora i testów.
+try:
+    with open(os.path.join(_HERE, "defs", "formats.json"), encoding="utf-8") as _f:
+        FORMATS = json.load(_f)
+except OSError:
+    FORMATS = {}
+
+
+def format_ok(model, cmd, kind):
+    """Czy polecenie (bez ';') ma długość z instrukcji. kind: 0 zapis, 1 odczyt, 2 odpowiedź. Brak danych = tak."""
+    f = FORMATS.get(model, {}).get(cmd[:2])
+    if f is None:
+        return True
+    return len(cmd) in f[kind] or -1 in f[kind]
+
+
 # Kody trybów MD0x wspólne dla rodziny (CAT "new style")
 MODE_CODES = {
     "1": "LSB", "2": "USB", "3": "CW-U", "4": "FM", "5": "AM",
@@ -89,6 +106,22 @@ COMMON_CMD = {
     "fa_digits": 9,                       # FT-2000/FTDX3000/5000/9000/950/1200/450: 8 cyfr
     "mem_digits": 3,                      # FTX-1: 5 cyfr
     "meter_digits": 3,
+    # poniższe różnią się między modelami; wartości wg instrukcji FTDX10/FT-991A
+    "proc_read": "PR0;", "proc_set": "PR0%s;",
+    "split_on": "", "split_off": "",      # puste = FT3/FT2 albo ST1/ST0 wg "split"
+    "atu_set": "AC00%d;",
+    "notch_read": "BP00;",                # FTDX9000: BP0; z częstotliwością w tym samym poleceniu
+    "contour_on": 1,
+    "a_to_b": "AB;",
+    "agc": {"OFF": "0", "FAST": "1", "MID": "2", "SLOW": "3", "AUTO": "4"},
+    "mic_max": 100, "sql_max": 100, "width_max": 23, "nr_max": 15,
+    "lock47": False,                      # LK/FS odpowiada stanem obu VFO (4-7)
+    "mem_tone": True,                     # MW zapisuje numer tonu (rodzina mw8)
+    "mem_tone_read": True,                # MR podaje numer tonu
+    "mem_write": True,
+    "atu_tune": "",                       # puste = atu_set z parametrem 2
+    # odmienności FTX-1
+    "pc_head": False, "nb_by_level": False, "pa_by_band": False, "mc_vfo": False, "ct_map": None,
 }
 
 PROFILES = {
@@ -188,7 +221,19 @@ MODES_DX10 = PROFILES["FTDX10"]["modes"]
 PMS = ["P%d%s" % (i, s) for i in range(1, 10) for s in "LU"]
 CH99_PMS = ["%03d" % i for i in range(1, 100)] + PMS
 CH117 = ["%03d" % i for i in range(1, 118)]
-CMD_2000 = dict(COMMON_CMD, split="FT", fa_digits=8, contour_digits=2, has_dt=False, has_mt=False, zi="ZI;")
+CMD_2000 = dict(COMMON_CMD, split="FT", fa_digits=8, contour_digits=2, has_dt=False, has_mt=False, zi="ZI;", shift_max=1000,
+                sql_max=255, mic_max=255, proc_read="PR;", proc_set="PR%s;", proc_on="1", proc_off="0")
+# FTDX1200/3000: nowsze formaty procesora i blokady; numeru tonu nie ma w zapisie pamięci
+CMD_3000 = dict(CMD_2000, proc_read="PR0;", proc_set="PR0%s;", proc_on="2", proc_off="1", mic_max=100, width_max=25,
+                lock47=True, mem_tone=False)
+CMD_450 = dict(CMD_2000, split_on="FT1;", split_off="FT0;", a_to_b="VV;", nr_max=11, width_max=31,
+               agc={"OFF": "0", "FAST": "1", "SLOW": "2", "AUTO": "4"})
+MODES_1200 = [m for m in MODES_2000 if m not in ("AM-N", "DATA-FM")]
+MODES_NOAMN = [m for m in MODES_2000 if m != "AM-N"]
+# menu radia: prędkość CAT, limit czasu, linia RTS (numery z instrukcji) - do podpowiedzi
+CAT_MENU = {"FTDX1200": ("039", "041"), "FTDX3000": ("038", "040"), "FTDX5000": ("032", "034"), "FT-950": ("026", "028"),
+            "FT-2000": ("", "030"), "FTDX9000": ("034", "036"), "FT-450D": ("CATRATE", "CAT RTS"), "FT-450": ("CATRATE", "CAT RTS"),
+            "FT-991A": ("031", "033"), "FT-991": ("031", "033"), "FT-891": ("05-06", "05-08")}
 
 
 def _base_caps():
@@ -215,11 +260,11 @@ L_NOMENU = "Brak tabeli menu EX – edytor menu niedostępny (pojedyncze EX moż
 L_NOHW = "Nie testowane na prawdziwym radiu – sprawdzone tylko na symulatorze wg instrukcji."
 
 _new("FTDX101D", "Yaesu FTDX101D", ["0681"], HF_BANDS + [BAND_4M], MODES_DX10,
-     dict(COMMON_CMD, width_prefix="SH00", shift_prefix="IS00", zi="ZI0;", meter_digits=6), CH99_PMS,
+     dict(COMMON_CMD, width_prefix="SH00", shift_prefix="IS00", zi="ZI;", lock47=True, meter_digits=6), CH99_PMS,
      75_000_000, "FTDX10", "instrukcja", "mt_full", [L_NOMENU, L_NOHW],
      caps={"fine": True, "txw": True, "zin": True, "meters": ["S", "PO", "SWR", "ALC", "COMP", "IDD", "VDD"]})
 _new("FTDX101MP", "Yaesu FTDX101MP", ["0682"], HF_BANDS + [BAND_4M], MODES_DX10,
-     dict(COMMON_CMD, width_prefix="SH00", shift_prefix="IS00", zi="ZI0;", meter_digits=6), CH99_PMS,
+     dict(COMMON_CMD, width_prefix="SH00", shift_prefix="IS00", zi="ZI;", lock47=True, meter_digits=6), CH99_PMS,
      75_000_000, "FTDX10", "instrukcja", "mt_full", [L_NOMENU, L_NOHW], max_power=200,
      caps={"fine": True, "txw": True, "zin": True, "meters": ["S", "PO", "SWR", "ALC", "COMP", "IDD", "VDD"]})
 _new("FT-710", "Yaesu FT-710", ["0800"], HF_BANDS + [BAND_4M], MODES_DX10,
@@ -227,39 +272,43 @@ _new("FT-710", "Yaesu FT-710", ["0800"], HF_BANDS + [BAND_4M], MODES_DX10,
      CH99_PMS, 75_000_000, "FTDX10", "instrukcja", "mw_tag",
      [L_NOMENU, "Zapis pamięci: MW + nazwa przez MT (MT w FT-710 zapisuje tylko nazwę).", L_NOHW],
      caps={"zin": True, "meters": ["S", "PO", "SWR", "ALC", "COMP", "IDD", "VDD"]})
-_new("FTX-1", "Yaesu FTX-1", ["0840"], HF_BANDS + [BAND_2M, BAND_70CM], MODES_DX10 + ["C4FM"],
-     dict(COMMON_CMD, width_prefix="SH00", shift_prefix="IS00", zi="ZI0;", mem_digits=5, meter_digits=6),
-     [], 470_000_000, "FTDX10", "przybliżony", None,
+_new("FTX-1", "Yaesu FTX-1", ["0840"], _nobs(HF_BANDS + [BAND_2M, BAND_70CM]), MODES_DX10 + ["C4FM"],
+     dict(COMMON_CMD, width_prefix="SH00", shift_prefix="IS00", zi="ZI0;", mem_digits=5, meter_digits=6, rit="CF710", split="FT",
+          split_on="FT1;", split_off="FT0;", sql_max=255, nr_max=10, atu_tune="AC003;", pc_head=True, nb_by_level=True,
+          pa_by_band=True, mc_vfo=True, ct_map={0: 0, 1: 2, 2: 1, 3: 3}, mem_write=False),
+     ["%05d" % i for i in range(1, 100)], 470_000_000, "FTDX10", "instrukcja", "mt5",
      ["Wymaga firmware MAIN 1.08 lub nowszego.",
-      "Instrukcja CAT FTX-1 nie była dostępna w całości – zestaw poleceń wg hamlib i streszczenia instrukcji.",
-      "Pamięci (kanały 5-cyfrowe): odczyt/zapis wyłączony do czasu weryfikacji na radiu.", L_NOMENU, L_NOHW],
-     max_power=100, min_power=1, dcs=True, mode_override={"E": "PSK"},
-     caps={"zin": True, "meters": ["S", "PO", "SWR", "ALC", "COMP", "IDD", "VDD"]})
-_new("FTDX3000", "Yaesu FTDX3000", ["0462"], _nobs(HF_BANDS, "60"), MODES_2000, dict(CMD_2000), CH117,
+      "Pamięci: odczyt z nazwami. Zapis przez CAT jest wyłączony, bo radio odrzuca polecenie MW.",
+      "Moc do 10 W (sam panel) albo do 100 W (z SPA-1) – program rozpoznaje to sam.", L_NOMENU, L_NOHW],
+     max_power=100, min_power=1, dcs=True, mode_override={"E": "PSK", "H": "C4FM", "I": "C4FM-VW"},
+     caps={"zin": True, "meters": ["S", "PO", "SWR", "ALC", "COMP", "IDD", "VDD"], "att": ["OFF", "ON"]})
+_new("FTDX3000", "Yaesu FTDX3000", ["0462", "0460"], _nobs(HF_BANDS, "60"), MODES_2000, dict(CMD_3000), CH117,
      60_000_000, "FT-2000", "instrukcja", "mw8", [L_NOMENU, L_NOHW])
-_new("FTDX1200", "Yaesu FTDX1200", ["0583"], _nobs(HF_BANDS, "60"), MODES_2000, dict(CMD_2000), CH117,
-     60_000_000, "FT-2000", "przybliżony", "mw8", [L_HAMLIB, "Formaty poleceń przyjęte jak w FTDX3000.", L_NOMENU, L_NOHW])
-_new("FT-950", "Yaesu FT-950", ["0310"], _nobs(HF_BANDS, "60"), MODES_2000, dict(CMD_2000), CH117,
-     60_000_000, "FT-2000", "przybliżony", "mw8", [L_HAMLIB, "Formaty poleceń przyjęte jak w FT-2000.", L_NOMENU, L_NOHW],
-     caps={"att": ["OFF", "6dB", "12dB", "18dB"]})
-_new("FT-2000", "Yaesu FT-2000 / FT-2000D", ["0251", "0252"], _nobs(HF_BANDS, "60"), MODES_2000, dict(CMD_2000),
-     CH117, 60_000_000, "FT-2000", "instrukcja", "mw8", [L_NOMENU, L_NOHW], max_power=100)
-_new("FTDX5000", "Yaesu FTDX5000", ["0362"], _nobs(HF_BANDS, "60"), MODES_2000, dict(CMD_2000), CH117,
-     60_000_000, "FT-2000", "instrukcja", "mw8", [L_NOMENU, L_NOHW], max_power=200)
+_new("FTDX1200", "Yaesu FTDX1200", ["0583", "0582"], _nobs(HF_BANDS, "60"), MODES_1200, dict(CMD_3000, has_dt=True, mem_tone_read=False), CH117,
+     56_000_000, "FT-2000", "instrukcja", "mw8", [L_NOMENU, L_NOHW], caps={"txw": True, "zin": True})
+_new("FT-950", "Yaesu FT-950", ["0310"], _nobs(HF_BANDS, "60"), MODES_2000, dict(CMD_2000, width_max=13), CH117,
+     56_000_000, "FT-2000", "instrukcja", "mw8", [L_NOMENU, L_NOHW], caps={"txw": True})
+_new("FT-2000", "Yaesu FT-2000 / FT-2000D", ["0251", "0252"], HF_BANDS, MODES_NOAMN, dict(CMD_2000, width_max=31),
+     CH117, 60_000_000, "FT-2000", "instrukcja", "mw8", [L_NOMENU, L_NOHW], max_power=100, caps={"txw": True})
+_new("FTDX5000", "Yaesu FTDX5000", ["0362"], HF_BANDS, MODES_NOAMN, dict(CMD_2000, width_max=25, lock47=True), CH117,
+     60_000_000, "FT-2000", "instrukcja", "mw8", [L_NOMENU, L_NOHW], max_power=200,
+     caps={"txw": True, "ipo": ["IPO1", "AMP1", "AMP2", "IPO2"]})
 _new("FTDX9000", "Yaesu FTDX9000 (D/MP/Contest)", ["0101", "0102", "0103"], _nobs(HF_BANDS, "60"), MODES_2000,
-     dict(CMD_2000, power_onoff=False), CH117, 60_000_000, "FT-2000", "instrukcja", "mw8",
+     dict(CMD_2000, width_max=31, split_on="FT1;", split_off="FT0;", atu_set="AC%d;", notch_read="BP0;"), CH117, 60_000_000, "FT-2000", "instrukcja", "mw8",
      ["Pod-odbiornik (VFO-B) obsługiwany tylko jako drugi VFO.", L_NOMENU, L_NOHW], max_power=200,
-     caps={"power_onoff": False})
+     caps={"power_onoff": False, "ipo": ["IPO", "AMP"]})
 _new("FT-450D", "Yaesu FT-450D", ["0244"], _nobs(HF_BANDS, "60"),
      ["LSB", "USB", "CW-U", "CW-L", "AM", "FM", "FM-N", "RTTY-L", "RTTY-U", "DATA-L", "DATA-U"],
-     dict(CMD_2000, split="FT"), ["%03d" % i for i in range(1, 501)], 56_000_000, "FT-450", "przybliżony", "mw8",
-     [L_HAMLIB, "Brak PROC, auto-notch (BC), XIT i wyboru anteny przez CAT.", L_NOMENU, L_NOHW],
-     caps={"dnf": False, "xit": False, "ipo": ["IPO", "AMP"], "att": ["OFF", "ON"], "contour": False})
+     dict(CMD_450), ["%03d" % i for i in range(1, 505)], 56_000_000, "FT-450", "instrukcja", "mw8",
+     ["Brak PROC, auto-notch (BC), XIT i wyboru anteny przez CAT.", "Kanały 501-504 to P1L, P1U, P2L i P2U.", L_NOMENU, L_NOHW],
+     caps={"dnf": False, "xit": False, "ipo": ["IPO", "AMP"], "att": ["OFF", "ON"], "txw": True, "proc": False,
+           "agc": ["OFF", "FAST", "SLOW", "AUTO"], "meters": ["S", "PO", "SWR", "ALC"]})
 _new("FT-450", "Yaesu FT-450", ["0241"], _nobs(HF_BANDS, "60"),
      ["LSB", "USB", "CW-U", "CW-L", "AM", "FM", "FM-N", "RTTY-L", "RTTY-U", "DATA-L", "DATA-U"],
-     dict(CMD_2000, split="FT"), ["%03d" % i for i in range(1, 501)], 56_000_000, "FT-450", "przybliżony", "mw8",
-     [L_HAMLIB, "Brak PROC, auto-notch (BC), XIT i wyboru anteny przez CAT.", L_NOMENU, L_NOHW],
-     caps={"dnf": False, "xit": False, "ipo": ["IPO", "AMP"], "att": ["OFF", "ON"], "contour": False})
+     dict(CMD_450), ["%03d" % i for i in range(1, 505)], 56_000_000, "FT-450", "przybliżony", "mw8",
+     ["Formaty poleceń wg instrukcji FT-450D.", "Brak PROC, auto-notch (BC), XIT i wyboru anteny przez CAT.", "Kanały 501-504 to P1L, P1U, P2L i P2U.", L_NOMENU, L_NOHW],
+     caps={"dnf": False, "xit": False, "ipo": ["IPO", "AMP"], "att": ["OFF", "ON"], "txw": True, "proc": False,
+           "agc": ["OFF", "FAST", "SLOW", "AUTO"], "meters": ["S", "PO", "SWR", "ALC"]})
 
 for _m, _p in PROFILES.items():
     _p.setdefault("protocol", "new")
@@ -267,6 +316,14 @@ for _m, _p in PROFILES.items():
     _p["cmdset"] = sorted(_CMDSETS["cmds"].get(_m, []))
     _p["cmdset_source"] = _CMDSETS["source"].get(_m, "")
     _p.setdefault("meter_digits", _p["cmd"].get("meter_digits", 3))
+    if _p["cmd"]["fa_digits"] == 8:
+        _p["tone2"] = True                          # CN0nn: dwie cyfry numeru tonu
+        _p["rs232"] = True                          # gniazdo RS-232, bez własnego USB
+    if _m in CAT_MENU:
+        _p["cat_menu"] = CAT_MENU[_m][0]
+        _p["rts_menu"] = CAT_MENU[_m][1]
+    _p["caps"]["mic_max"], _p["caps"]["sql_max"] = _p["cmd"]["mic_max"], _p["cmd"]["sql_max"]
+    _p["caps"]["width_max"], _p["caps"]["nr_max"] = _p["cmd"]["width_max"], _p["cmd"]["nr_max"]
 
 # ====================================================================================
 # Modele z protokołem binarnym (5 bajtów) – szczegóły w oldcat.py
@@ -292,11 +349,16 @@ OLD_MODELS = {
     "FT-890": ("Yaesu FT-890", HF_ONLY_NO60, 4800, 30_000_000, 100),
     "FT-840": ("Yaesu FT-840", HF_ONLY_NO60, 4800, 30_000_000, 100),
     "FT-747GX": ("Yaesu FT-747GX", HF_ONLY_NO60, 4800, 30_000_000, 100),
-    "FT-757GXII": ("Yaesu FT-757GX / GXII", HF_ONLY_NO60, 4800, 30_000_000, 100),
+    "FT-757GXII": ("Yaesu FT-757GXII (i FT-757GX)", HF_ONLY_NO60, 4800, 30_000_000, 100),
     "FT-767GX": ("Yaesu FT-767GX", HF_ONLY_NO60 + [("6", 50_000_000, 54_000_000, 50_150_000, None), BAND_2M, BAND_70CM],
                  4800, 470_000_000, 100),
     "FT-736R": ("Yaesu FT-736R", [BAND_2M, BAND_70CM], 4800, 450_000_000, 25),
 }
+
+
+# modele, których tabele poleceń i danych sprawdzono z rozdziałem CAT instrukcji obsługi
+OLD_MANUAL = {"FT-817", "FT-818", "FT-857", "FT-897", "FT-847", "FT-100D", "FT-920", "FT-1000MP", "FT-990", "FT-900", "FT-890", "FT-840",
+              "FT-747GX", "FT-757GXII", "FT-767GX"}
 
 
 def _register_old():
@@ -313,11 +375,11 @@ def _register_old():
                      "tone": "ctcss_tone" in d["cmds"], "xit": False, "qmb": False,
                      "ptt": "ptt_on" in d["cmds"], "read_back": bool(d.get("read")), "rf_max": 0, "shift_max": 0,
                      "meter_tx": d.get("smeter") == "e7", "meter_vdd": False, "mem_read": False, "mem_write": False,
-                     "menu": False, "dt": False, "mt": False, "fm_panel": False, "band_updown": False, "catalog": False, "clock_tab": False})
+                     "menu": False, "dt": False, "mt": False, "fm_panel": "rpt_minus" in d["cmds"], "band_updown": False, "catalog": False, "clock_tab": False})
         PROFILES[m] = {"name": name, "ids": [], "baud": baud, "bands": _nobs(bands), "modes": d["modes"],
                        "max_power": pmax, "min_power": 0, "caps": caps, "cmd": dict(COMMON_CMD),
                        "channels": [], "fmax": fmax, "protocol": "old", "family": d["family"],
-                       "status": "przybliżony", "mem": None,
+                       "status": "instrukcja" if m in OLD_MANUAL else "przybliżony", "mem": None, "dcs": "tone_dcs" in d["cmds"],
                        "limits": OLD_LIMITS + d.get("limits", []), "cmdset": [],
                        "cmdset_source": "tabela kodów binarnych (instrukcja obsługi / hamlib)", "meter_digits": 3,
                        "stopbits": d.get("stopbits", 2)}
@@ -369,6 +431,12 @@ def has_cmd(profile, c):
     """Czy model ma polecenie CAT (2 litery). Pusty zestaw = brak informacji = tak."""
     cs = profile.get("cmdset")
     return (not cs) or c in cs
+
+
+def can_tx(model):
+    """Czy to nadajnik (odbiorniki komunikacyjne nie mają PTT w żadnej postaci)."""
+    p = PROFILES.get(model) or {}
+    return p.get("protocol") in ("new", "old") or bool(p.get("band_power"))
 
 
 def mode_name(profile, code):

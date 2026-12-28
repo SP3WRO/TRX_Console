@@ -21,14 +21,15 @@ import time
 import logging
 from collections import OrderedDict
 
+from . import port as portmod
 from . import rigs
 
 log = logging.getLogger("cat")
 
 FAST_POLL = ["IF;", "SM0;", "TX;"]
 TX_POLL = ["RM5;", "RM6;", "RM4;", "RM3;", "RM7;"]
-SLOW_POLL = ["FB;", "AG0;", "RG0;", "SQ0;", "MG;", "PC;", "PR0;", "KS;", "NB0;", "NR0;",
-             "BC0;", "BP00;", "GT0;", "PA0;", "RA0;", "VX;", "LK;", "AC;", "SH0;",
+SLOW_POLL = ["FB;", "AG0;", "RG0;", "SQ0;", "MG;", "PC;", "KS;", "NB0;", "NR0;",
+             "BC0;", "GT0;", "PA0;", "RA0;", "VX;", "LK;", "AC;", "SH0;",
              "IS0;", "CO00;", "RL0;", "TS;", "OS0;", "CT0;", "MC;"]
 
 # funkcja/przycisk -> polecenie CAT, którego wymaga (do wyliczania "caps" z zestawu poleceń)
@@ -36,7 +37,7 @@ CAP_CMD = {"fine": "FN", "txw": "TS", "zin": "ZI", "qmb": "QI", "atu": "AC", "at
            "dnf": "BC", "dnr": "NR", "nr": "NR", "nb": "NB", "notch": "BP", "vox": "VX", "lock": "LK",
            "xit": "XT", "power_onoff": "PS", "dt": "DT", "mt": "MT", "proc": "PR", "af": "AG", "rf": "RG",
            "sql": "SQ", "mic": "MG", "pwr": "PC", "ks": "KS", "nr_level": "RL", "width": "SH", "shift": "IS",
-           "swap": "SV", "a_to_b": "AB", "clar": "RC", "mem": "MC", "rpt": "OS", "tone": "CT", "ipo": "PA",
+           "swap": "SV", "clar": "RC", "mem": "MC", "rpt": "OS", "tone": "CT", "ipo": "PA",
            "att": "RA", "agc": "GT", "band_updown": "BU", "monitor": "ML", "cw_keyer": "KY", "dvs": "PB"}
 
 
@@ -45,25 +46,28 @@ def derive_caps(p):
     caps = dict(p["caps"])
     un = set(p.get("unsupported", ()))
     has = lambda c: rigs.has_cmd(p, c) and c not in un
-    for cap, c in CAP_CMD.items():
+    need = dict(CAP_CMD, **({"nb": "NL", "nr": "RL"} if p["cmd"]["nb_by_level"] else {}))
+    for cap, c in need.items():
         cur = caps.get(cap, True)
         if isinstance(cur, list):
             if not has(c):
                 caps[cap] = []
         else:
             caps[cap] = bool(cur) and has(c)
+    caps["a_to_b"] = bool(p["caps"].get("a_to_b", True)) and has(p["cmd"]["a_to_b"][:2])
+    caps["b_to_a"] = has("BA")
     sp = p["cmd"]["split"]
     caps["split"] = bool(p["caps"].get("split", True)) and has(sp)
     rit = "CF" if p["cmd"]["rit"].startswith("CF") else "RT"
     caps["rit"] = has(rit)
-    caps["clar"] = caps["rit"] and (has("RU") or has("RC"))
+    caps["clar"] = caps["rit"] and (has("RU") or has("RC") or p["cmd"]["rit"] == "CF710")
     if p["cmd"]["rit"] == "CF":
         caps["xit"] = False
     elif p["cmd"]["rit"] == "CF710":
         caps["xit"] = has("CF")
     mt = p.get("mem")
     caps["mem_read"] = bool(mt) and has("MR") and bool(p.get("channels"))
-    caps["mem_write"] = bool(mt) and (has("MW") or has("MT")) and bool(p.get("channels"))
+    caps["mem_write"] = bool(mt) and p["cmd"]["mem_write"] and (has("MW") or has("MT")) and bool(p.get("channels"))
     caps["rpt"] = has("OS")
     caps["tone"] = has("CT") and has("CN")
     caps["fm_panel"] = caps["rpt"] and caps["tone"] and any(b[1] >= 28_000_000 for b in p["bands"])
@@ -93,6 +97,16 @@ def model_poll(p):
     if p["cmd"]["has_vdd"] and "VDD" in p["caps"].get("meters", []):
         out.append("RM8;")
     out.append("CN0;" if p.get("tone2") else "CN00;")
+    if p["caps"].get("proc"):
+        out.append(p["cmd"]["proc_read"])
+    if p["caps"].get("notch"):
+        out.append(p["cmd"]["notch_read"])
+    if p["cmd"]["nb_by_level"]:
+        out.append("NL0;")
+    if p["cmd"]["pa_by_band"]:
+        out += ["PA1;", "PA2;"]
+    if p["cmd"]["mc_vfo"]:
+        out.append("MC0;")
     if p["cmd"]["rit"].startswith("CF"):
         out.append("CF000;" if p["cmd"]["rit"] == "CF710" else "CF0;")
     return out
@@ -102,15 +116,12 @@ class CatError(Exception):
     pass
 
 
-def open_serial(port, baud, stopbits=1):
+def open_serial(port, baud, stopbits=1, plan=(1, 0, False)):
     if port.upper().startswith("SIM"):
         from .sim import SimSerial
         model = port.split(":", 1)[1] if ":" in port else "FTDX10"
         return SimSerial(model if rigs.PROFILES.get(model, {}).get("protocol") == "new" else "FTDX10")
-    import serial  # pyserial
-    return serial.Serial(port=port, baudrate=baud, bytesize=8, parity="N",
-                         stopbits=2 if stopbits == 2 else 1, timeout=0.02,
-                         write_timeout=1, rtscts=False, dsrdtr=False)
+    return portmod.open_port(port, baud, stopbits, *plan)
 
 
 def list_ports():
@@ -136,9 +147,12 @@ def list_ports():
 class CatEngine:
     protocol = "new"
 
-    def __init__(self, on_change=None, overrides=None):
+    def __init__(self, on_change=None, overrides=None, settings=None):
         self.on_change = on_change or (lambda d: None)
         self.overrides = overrides or {}
+        self.settings = settings if settings is not None else {}
+        self._head = "1"           # FTX-1: 1 = sam panel, 2 = ze wzmacniaczem SPA-1
+        self.pttl = None           # PTT linią RTS/DTR zamiast przez CAT
         self.ser = None
         self.profile = None
         self.model = None
@@ -164,75 +178,142 @@ class CatEngine:
         self._noresp = 0
 
     # ------------------------------------------------------------ połączenie
-    def connect(self, port, baud=0, model="auto", stopbits=1):
+    def _hello(self, tmo):
+        """Odpowiedź na ID;. Po próbie ze złą prędkością w radiu mogą zostać śmieci i pierwszą odpowiedzią bywa '?;'."""
+        self._rx = b""
+        for i in range(4):
+            r = self._xfer("ID;", timeout=tmo)
+            if r is None:
+                return None
+            if r.startswith("ID"):
+                return r
+            time.sleep(0.03)
+        return None
+
+    def connect(self, port, baud=0, model="auto", stopbits=0, quick=False):
         self.disconnect()
-        bauds = [baud] if baud else rigs.BAUD_CANDIDATES
-        last = None
-        for b in bauds:
-            try:
-                ser = open_serial(port, b, stopbits)
-            except Exception as e:
-                raise CatError("Nie można otworzyć %s: %s" % (port, e))
-            self.ser = ser
-            self._rx = b""
-            try:
-                ser.reset_input_buffer()
-            except Exception:
-                pass
-            try:
-                rid = self._xfer("ID;", tries=2)
-            except CatError:
-                rid = None
-            if model == "auto" and rid and re.fullmatch(r"ID(\d{3})?;", rid):
-                # Kenwood podaje ID 3-cyfrowe; samo "ID;" to echo naszej ramki, czyli szyna CI-V (Icom)
-                self._stop.set()
-                ser.close()
-                self.ser = None
-                self.other = "kenwood" if len(rid) == 6 else "civ"
-                raise CatError("Na tym porcie jest radio innego producenta")
-            if rid and rid.startswith("ID"):
-                radio_id = rid[2:6]
-                det = rigs.ID_TO_MODEL.get(radio_id)
-                if model == "auto":
-                    if not det:
+        self.other = ""
+        prof = rigs.PROFILES.get(model) or {}
+        first = [prof["baud"]] if prof else []
+        bauds = [baud] if baud else first + [b for b in rigs.BAUD_CANDIDATES if b not in first]
+        plans = portmod.attempts(self.settings, port, model, "new", bauds, stopbits, prof.get("stopbits", 2), scan=model == "auto", quick=quick)
+        if port.upper().startswith("SIM"):
+            plans = [(bauds[0], 1, (1, 0, False))]
+        cur, ser, garbage = None, None, 0
+        try:
+            for i, (b, st, plan) in enumerate(plans):
+                if cur != (b, st, plan[2]):
+                    if ser:
                         ser.close()
-                        self.ser = None
-                        raise CatError("Radio odpowiada ID %s – tego ID nie ma w programie. Wybierz model ręcznie "
-                                       "w Ustawieniach (program użyje formatów najbliższej rodziny)." % radio_id)
-                    self.model = det
+                    ser = self.ser = None
+                    try:
+                        ser = self.ser = open_serial(port, b, st, plan)
+                    except Exception as e:
+                        raise CatError("Nie można otworzyć %s: %s" % (port, e))
+                    cur = (b, st, plan[2])
                 else:
-                    self.model = model
-                    if det and det != model:
-                        log.warning("Wybrano %s, a radio zgłasza ID %s (%s)", model, radio_id, det)
-                self.profile = self._make_profile(self.model)
-                self.port = port
-                self.state = {"connected": True, "model": self.model,
-                              "model_name": self.profile["name"], "radio_id": radio_id,
-                              "baud": b, "port": port}
-                # radio kluczowane przez CAT po zerwanym połączeniu albo awarii programu - zwolnij nadajnik
-                if (self._xfer("TX;") or "").startswith("TX1"):
-                    log.warning("Radio nadawało przez CAT przy łączeniu - zwalniam nadajnik")
-                    self._xfer("TX0;", expect=False)
-                self._tx_off = False
-                self._noresp = 0
-                self.sleeping = False
-                self.paused = 0
-                self._queue.clear()
-                self._ai(True)
-                self._stop.clear()
-                self._thread = threading.Thread(target=self._run, name="cat", daemon=True)
-                self.on_change(dict(self.state, profile=self.public_profile()))     # przed startem wątku: potem idą już odczyty
-                self._thread.start()
-                log.info("Połączono z %s (ID %s) na %s @ %d", self.model, radio_id, port, b)
-                return self.state
-            last = "brak odpowiedzi na ID; przy %d bd" % b
-            try:
-                ser.close()
-            except Exception:
-                pass
-            self.ser = None
-        raise CatError("Radio nie odpowiada (%s). Sprawdź port Enhanced, CAT RATE i czy radio jest włączone "
-                       "(przycisk ⏻ WŁĄCZ RADIO w Ustawieniach wysyła polecenie włączenia)." % last)
+                    portmod.set_lines(ser, plan)
+                portmod.wait_lines()
+                try:
+                    ser.reset_input_buffer()
+                except Exception:
+                    pass
+                self._junk = 0
+                try:
+                    rid = self._hello(0.2 + 200.0 / b if not quick else 0.4)
+                except CatError as e:
+                    log.info("%s @ %d: %s", port, b, e)
+                    rid, cur = None, None
+                garbage += self._junk
+                if not rid:
+                    continue
+                if model == "auto" and re.fullmatch(r"ID(\d{3})?;", rid):
+                    # Kenwood podaje ID 3-cyfrowe; samo "ID;" to echo naszej ramki, czyli szyna CI-V (Icom)
+                    self.other = "kenwood" if len(rid) == 6 else "civ"
+                    raise CatError("Na tym porcie jest radio innego producenta")
+                if rid == "ID;":
+                    continue                    # echo kabla, nie odpowiedź radia
+                res = self._connected(rid, port, b, st, plan, model)
+                ser = None
+                return res
+        finally:
+            if ser:
+                try:
+                    ser.close()
+                except Exception:
+                    pass
+                self.ser = None
+        tried = ", ".join(str(b) for b in dict.fromkeys(p[0] for p in plans))
+        if garbage:
+            raise CatError("Z %s przychodzą nieczytelne znaki (próbowano %s bd). Sprawdź CAT RATE w menu radia i czy to właściwy port." % (port, tried))
+        menu = prof.get("cat_menu")
+        raise CatError("Radio nie odpowiada (%s bd). Sprawdź port%s, CAT RATE%s i czy radio jest włączone. "
+                       "Pomoże TEST POŁĄCZENIA w Ustawieniach → Radio."
+                       % (tried, "" if prof.get("rs232") else " (Enhanced)", " (menu %s)" % menu if menu else ""))
+
+    def _connected(self, rid, port, b, st, plan, model):
+        radio_id = rid[2:6]
+        det = rigs.ID_TO_MODEL.get(radio_id)
+        asked = model
+        if model == "auto":
+            if not det:
+                raise CatError("Radio odpowiada ID %s – tego ID nie ma w programie. Wybierz model ręcznie "
+                               "w Ustawieniach (program użyje formatów najbliższej rodziny)." % radio_id)
+            model = det
+        elif det and det != model:
+            log.warning("Wybrano %s, a radio zgłasza ID %s (%s)", model, radio_id, det)
+        self.model = model
+        self.profile = self._make_profile(model)
+        self.port = port
+        self.state = {"connected": True, "model": model, "model_name": self.profile["name"], "radio_id": radio_id,
+                      "baud": b, "stop": st, "port": port}
+        try:
+            tx = self._xfer("TX;") or ""
+            # radio kluczowane przez CAT po zerwanym połączeniu albo awarii programu - zwolnij nadajnik
+            if tx.startswith("TX1"):
+                log.warning("Radio nadawało przez CAT przy łączeniu - zwalniam nadajnik")
+                self._xfer("TX0;", expect=False)
+            elif tx.startswith("TX2") and (plan[0] or plan[1]):
+                plan = self._line_keys_tx(plan)
+        except CatError:
+            self.state = {"connected": False}
+            raise
+        try:
+            self.pttl = portmod.PttLine(self.settings, self.ser, port)
+        except Exception as e:
+            self.state = {"connected": False}
+            raise CatError("Nie można otworzyć portu PTT %s: %s" % (self.settings.get("ptt_port"), e))
+        for m in {asked, model}:
+            portmod.remember(self.settings, port, m, {"baud": b, "stop": st, "rts": plan[0], "dtr": plan[1]})
+        self.state["lines"] = portmod.plan_text(plan)
+        self._plan = plan
+        self._tx_off = False
+        self._noresp = 0
+        self.sleeping = False
+        self.paused = 0
+        self._queue.clear()
+        self._ai(True)
+        self._stop.clear()
+        self._thread = threading.Thread(target=self._run, name="cat", daemon=True)
+        self.on_change(dict(self.state, profile=self.public_profile()))     # przed startem wątku: potem idą już odczyty
+        self._thread.start()
+        log.info("Połączono z %s (ID %s) na %s @ %d 8N%d, %s", model, radio_id, port, b, st, portmod.plan_text(plan))
+        return self.state
+
+    def _line_keys_tx(self, plan):
+        """Po podniesieniu linii radio nadaje: interfejs używa jej jako PTT. Opuść ją natychmiast."""
+        for p in ((0, plan[1], False), (plan[0], 0, False), (0, 0, False)):
+            portmod.set_lines(self.ser, p)
+            time.sleep(0.12)
+            if (self._xfer("TX;") or "").startswith("TX0"):
+                log.warning("Linia portu włącza nadawanie - zostaje opuszczona")
+                return p
+        portmod.set_lines(self.ser, (0, 0, False))
+        if self._xfer("ID;"):
+            return (0, 0, False)
+        menu = self.profile.get("cat_menu")
+        raise CatError("Linia RTS na tym porcie włącza nadawanie, a radio bez niej nie odpowiada. W menu radia ustaw CAT RTS "
+                       "na DISABLE%s i połącz ponownie." % (" (menu %s)" % menu if menu else ""))
 
     def _make_profile(self, model):
         p = dict(rigs.PROFILES[model])
@@ -294,6 +375,9 @@ class CatEngine:
         if self._thread and self._thread is not threading.current_thread():
             self._thread.join(timeout=2)
         self._thread = None
+        if self.pttl:
+            self.pttl.close()
+            self.pttl = None
         if self.ser:
             try:
                 if self.state.get("tx") or self._tx_off:
@@ -315,7 +399,7 @@ class CatEngine:
         return bool(self.ser and self.state.get("connected"))
 
     # ------------------------------------------------------------ niskopoziomowe I/O
-    def _xfer(self, cmd, tries=1, expect=True):
+    def _xfer(self, cmd, tries=1, expect=True, timeout=0.25):
         """Wyślij polecenie; jeśli expect, odczytaj odpowiedź do ';'."""
         with self._io:
             for _ in range(tries):
@@ -326,7 +410,7 @@ class CatEngine:
                     self._raw("TX", cmd)
                     if not expect:
                         return None
-                    txt = self._read_reply(cmd)
+                    txt = self._read_reply(cmd, timeout)
                 except Exception as e:
                     self.last_error = str(e)
                     raise CatError(str(e))
@@ -393,13 +477,14 @@ class CatEngine:
             else:
                 self._rx = b""
 
-    def _read_reply(self, cmd):
+    def _read_reply(self, cmd, timeout=0.25):
         """Odpowiedź pasująca do zapytania (ten sam 2-literowy prefiks) albo '?;'.
         Ramki nie na temat (zmiany z panelu, spóźnione) obsługiwane są osobno."""
         want = cmd[:2]
         for _ in range(12):
-            txt = self._read_frame(0.25)
+            txt = self._read_frame(timeout)
             if not txt:
+                self._junk = getattr(self, "_junk", 0) + len(self._rx)       # znaki bez ';' = zła prędkość
                 return None
             if txt.startswith(want):
                 self._raw("RX", txt)
@@ -513,7 +598,7 @@ class CatEngine:
                             self._poll(c)
                 now = time.time()
                 if now - last_slow > 0.05:
-                    slow = [c for c in SLOW_POLL + model_poll(self.profile) if self._usable(c)]
+                    slow = self._slow_list()
                     for _ in range(min(3, len(slow))):
                         self._poll(slow[self._slow_i % len(slow)])
                         self._slow_i += 1
@@ -528,6 +613,9 @@ class CatEngine:
                 if fails > 5:
                     self.state["connected"] = False
                     self.on_change({"connected": False, "lost": True, "error": "Utracono połączenie z radiem: %s" % e})
+                    if self.pttl:
+                        self.pttl.close()
+                        self.pttl = None
                     try:
                         self.ser.close()
                     except Exception:
@@ -538,6 +626,16 @@ class CatEngine:
                 self._idle(self.poll_interval)
             except CatError:
                 pass                              # błąd portu policzy następny cykl
+
+    def _slow_list(self):
+        cm = self.profile["cmd"]
+        out = [c for c in SLOW_POLL + model_poll(self.profile) if self._usable(c)]
+        if cm["mc_vfo"]:
+            out = [c for c in out if c != "MC;"]
+        if cm["pa_by_band"]:                      # tylko przedwzmacniacz bieżącego pasma
+            pa = {"2": "PA1;", "70cm": "PA2;"}.get(self.state.get("band"), "PA0;")
+            out = [c for c in out if c[:2] != "PA" or c == pa]
+        return out
 
     def _drain(self):
         while True:
@@ -665,25 +763,39 @@ class CatEngine:
             elif body.startswith("MG"):
                 self._set(ch, "mic", int(body[2:5]))
             elif body.startswith("PC"):
-                self._set(ch, "pwr", int(body[2:5]))
-            elif body.startswith("PR0"):
-                self._set(ch, "proc", body[3:4] == p["cmd"]["proc_on"])
+                if p["cmd"]["pc_head"]:                      # FTX-1: PC1… sam panel (do 10 W, bywa „PC10.5”), PC2… z SPA-1 (do 100 W)
+                    self._head = body[2:3]
+                    self._set(ch, "pwr", max(1, int(round(float(body[3:])))))
+                else:
+                    self._set(ch, "pwr", int(body[2:5]))
+            elif body.startswith("PR") and len(body) == (3 if p["cmd"]["proc_read"] == "PR;" else 4):
+                if body[2:3] == "0" or len(body) == 3:          # PR1x to korektor mikrofonu
+                    self._set(ch, "proc", body[-1] == p["cmd"]["proc_on"])
             elif body.startswith("KS"):
                 self._set(ch, "ks", int(body[2:5]))
             elif body.startswith("NB0"):
-                self._set(ch, "nb", body[3:4] == "1")
+                self._set(ch, "nb", body[3:4] in ("1", "2"))      # 2 = szerokie zakłócenia
             elif body.startswith("NR0"):
                 self._set(ch, "nr", body[3:4] == "1")
             elif body.startswith("RL0"):
-                self._set(ch, "nr_level", int(body[3:5]))
+                v = int(body[3:5])
+                if p["cmd"]["nb_by_level"]:                  # FTX-1: poziom 0 = wyłączone
+                    self._set(ch, "nr", v > 0)
+                if v or not p["cmd"]["nb_by_level"]:
+                    self._set(ch, "nr_level", v)
+            elif body.startswith("NL0") and p["cmd"]["nb_by_level"]:
+                self._set(ch, "nb", int(body[3:6]) > 0)
             elif body.startswith("BC0"):
                 self._set(ch, "dnf", body[3:4] == "1")
+            elif body.startswith("BP0") and len(body) == 6:      # FTDX9000: BP0nnn, 000 = wyłączony
+                self._set(ch, "notch", body[3:] != "000")
             elif body.startswith("BP00"):
                 self._set(ch, "notch", body[-1:] == "1")
             elif body.startswith("GT0"):
-                v = int(body[3:4])
-                self._set(ch, "agc", ["OFF", "FAST", "MID", "SLOW", "AUTO", "AUTO", "AUTO"][min(v, 6)])
-            elif body.startswith("PA0"):
+                v = body[3:4]
+                names = {c: n for n, c in p["cmd"]["agc"].items()}
+                self._set(ch, "agc", names.get(v) or ("SLOW" if v == "3" else "AUTO"))      # 4-6 to AUTO
+            elif body.startswith("PA") and body[2:3] in (("0", "1", "2") if p["cmd"]["pa_by_band"] else ("0",)):
                 v = int(body[3:4])
                 ipo = p["caps"]["ipo"]
                 self._set(ch, "ipo", ipo[v] if v < len(ipo) else str(v))
@@ -693,6 +805,8 @@ class CatEngine:
                 self._set(ch, "att", att[v] if v < len(att) else str(v))
             elif body.startswith("ST"):
                 self._set(ch, "split", body[2:3] in ("1", "2"))
+            elif body.startswith("CF001") and len(body) >= 10:
+                self._set(ch, "clar", int(body[5:10]))
             elif body.startswith("FT") and p["cmd"]["split"] == "FT":
                 self._set(ch, "split", body[2:3] in ("1", "3"))
             elif body.startswith("CF000") and p["cmd"]["rit"] == "CF710" and len(body) >= 7:
@@ -703,22 +817,22 @@ class CatEngine:
             elif body.startswith("OS0"):
                 self._set(ch, "rpt_shift", int(body[3:4]))
             elif body.startswith("CT0"):
-                self._set(ch, "tone_mode", int(body[3:4]))
+                self._set(ch, "tone_mode", p["cmd"]["ct_map"].get(int(body[3:4]), 0) if p["cmd"]["ct_map"] else int(body[3:4]))
             elif body.startswith("CN00") or (body.startswith("CN0") and p.get("tone2")):
                 self._set(ch, "tone", int(body[4:] if body.startswith("CN00") and not p.get("tone2") else body[3:]))
             elif body.startswith("MC"):
-                self._set(ch, "mem_ch", body[2:])
+                self._set(ch, "mem_ch", body[3:] if p["cmd"]["mc_vfo"] else body[2:])
             elif body.startswith("VX"):
                 self._set(ch, "vox", body[2:3] == "1")
             elif body.startswith("LK"):
-                self._set(ch, "lock", body[2:3] == "1")
+                self._set(ch, "lock", body[2:3] in (("1", "5", "7") if p["cmd"]["lock47"] else ("1",)))
             elif body.startswith("FN"):
                 self._set(ch, "fine", body[2:3] == "1")
             elif body.startswith("TS"):
                 self._set(ch, "txw", body[2:3] == "1")
             elif body.startswith("AC"):
                 v = body[2:5]
-                self._set(ch, "atu", v[-1] in ("1", "2", "3"))
+                self._set(ch, "atu", v[-1] in ("1", "2", "3"))      # FTX-1 z ATAS też zgłasza tu strojenie
                 self._set(ch, "atu_tuning", v[-1] in ("2", "3"))
             elif body.startswith("SH0"):
                 m = re.search(r"(\d{2})$", body)
@@ -729,7 +843,7 @@ class CatEngine:
                 if m:
                     self._set(ch, "shift", int(m.group(1)))
             elif body.startswith("CO00"):
-                self._set(ch, "contour", body[-1:] == "1")
+                self._set(ch, "contour", body[4:].strip("+-0") != "")
             elif body.startswith("PS"):
                 self._set(ch, "power_on", body[2:3] == "1")
                 if body[2:3] == "0":
@@ -804,13 +918,29 @@ class CatEngine:
         self.state["tx"] = bool(on)
         self.hold("tx", t=0.4)
         self.on_change({"tx": bool(on)})
+        if self.pttl and self.pttl.line:
+            try:
+                self.pttl.set(on)
+            except Exception as e:
+                self.last_error = "PTT: %s" % e
+                if on:
+                    self.state["tx"] = False
+                    self.on_change({"tx": False, "error": "Nie udało się włączyć nadawania linią %s: %s" % (self.pttl.line.upper(), e)})
+                    return False
+            if on:
+                return True
         with self._qlock:
             self._tx_off = not on
         self.send("TX1;" if on else "TX0;", key="TX")
 
+    def reads_tx(self):
+        return True
+
     def max_power(self):
         """Największa moc na bieżącym paśmie (FT-991/991A: 50 W na 2 m i 70 cm)."""
         p = self.profile
+        if p["cmd"]["pc_head"]:
+            return 100 if self._head == "2" else 10
         return p.get("band_power", {}).get(self.state.get("band"), p["max_power"])
 
     def set_level(self, name, v):
@@ -821,17 +951,18 @@ class CatEngine:
         elif name == "rf":
             v = max(0, min(p["cmd"]["rf_max"], v)); cmd = "RG0%03d;" % v
         elif name == "sql":
-            v = max(0, min(100, v)); cmd = "SQ0%03d;" % v
+            v = max(0, min(p["cmd"]["sql_max"], v)); cmd = "SQ0%03d;" % v
         elif name == "mic":
-            v = max(0, min(100, v)); cmd = "MG%03d;" % v
+            v = max(0, min(p["cmd"]["mic_max"], v)); cmd = "MG%03d;" % v
         elif name == "pwr":
-            v = max(p["min_power"], min(self.max_power(), v)); cmd = "PC%03d;" % v
+            v = max(p["min_power"], min(self.max_power(), v))
+            cmd = "PC%s%03d;" % (self._head, v) if p["cmd"]["pc_head"] else "PC%03d;" % v
         elif name == "ks":
             v = max(4, min(60, v)); cmd = "KS%03d;" % v
         elif name == "nr_level":
-            v = max(1, min(15, v)); cmd = "RL0%02d;" % v
+            v = max(1, min(p["cmd"]["nr_max"], v)); cmd = "RL0%02d;" % v
         elif name == "width":
-            v = max(0, min(23, v)); cmd = "%s%02d;" % (p["cmd"]["width_prefix"], v)
+            v = max(0, min(p["cmd"]["width_max"], v)); cmd = "%s%02d;" % (p["cmd"]["width_prefix"], v)
         elif name == "shift":
             sm = p["cmd"]["shift_max"]
             v = max(-sm, min(sm, v)); cmd = "%s%+05d;" % (p["cmd"]["shift_prefix"], v)
@@ -851,17 +982,20 @@ class CatEngine:
         on = bool(on)
         p = self.profile
         c = {
-            "nb": "NB0%d;" % on, "nr": "NR0%d;" % on, "dnf": "BC0%d;" % on,
-            "notch": "BP00%03d;" % on, "vox": "VX%d;" % on, "lock": "LK%d;" % on,
+            "nb": ("NL0%03d;" % (5 if on else 0)) if p["cmd"]["nb_by_level"] else "NB0%d;" % on,
+            "nr": ("RL0%02d;" % ((self.state.get("nr_level") or 5) if on else 0)) if p["cmd"]["nb_by_level"] else "NR0%d;" % on, "dnf": "BC0%d;" % on,
+            "notch": ("BP0%03d;" % (int(self.state.get("notch_f") or 100) if on else 0)) if p["cmd"]["notch_read"] == "BP0;"
+            else "BP00%03d;" % on, "vox": "VX%d;" % on, "lock": "LK%d;" % on,
             "fine": "FN%d;" % on, "txw": "TS%d;" % on,
-            "split": ("FT%d;" % (3 if on else 2)) if p["cmd"]["split"] == "FT" else "ST%d;" % on,
+            "split": (p["cmd"]["split_on" if on else "split_off"] or "FT%d;" % (3 if on else 2)) if p["cmd"]["split"] == "FT"
+            else "ST%d;" % on,
             "rit": ("CF000%d%d000;" % (on, 1 if self.state.get("xit") else 0)) if p["cmd"]["rit"] == "CF710"
             else ("CF0%d0;" % on) if p["cmd"]["rit"] == "CF" else "RT%d;" % on,
             "xit": ("CF000%d%d000;" % (1 if self.state.get("rit") else 0, on)) if p["cmd"]["rit"] == "CF710"
             else None if p["cmd"]["rit"] == "CF" else "XT%d;" % on,
             "contour": "%s%0*d;" % (p["cmd"]["contour_prefix"], p["cmd"].get("contour_digits", 4), on),
-            "proc": "PR0%s;" % (p["cmd"]["proc_on"] if on else p["cmd"]["proc_off"]),
-            "atu": "AC00%d;" % on, "power_on": "PS%d;" % on,
+            "proc": p["cmd"]["proc_set"] % (p["cmd"]["proc_on"] if on else p["cmd"]["proc_off"]),
+            "atu": p["cmd"]["atu_set"] % on, "power_on": "PS%d;" % on,
         }.get(name)
         if not c:
             return False
@@ -878,10 +1012,13 @@ class CatEngine:
     def select(self, name, value):
         p = self.profile
         if name == "agc":
-            lst = ["OFF", "FAST", "MID", "SLOW", "AUTO"]
-            cmd = "GT0%d;" % lst.index(value)
+            cmd = "GT0%s;" % p["cmd"]["agc"][value]
         elif name == "ipo":
-            cmd = "PA0%d;" % p["caps"]["ipo"].index(value)
+            i, b = p["caps"]["ipo"].index(value), 0
+            if p["cmd"]["pa_by_band"]:                       # osobny przedwzmacniacz dla 144 i 430 MHz, tylko wł./wył.
+                b = {"2": 1, "70cm": 2}.get(self.state.get("band"), 0)
+                i = min(i, 1) if b else i
+            cmd = "PA%d%d;" % (b, i)
         elif name == "att":
             cmd = "RA0%d;" % p["caps"]["att"].index(value)
         else:
@@ -895,8 +1032,8 @@ class CatEngine:
         return True
 
     def action(self, name):
-        cmds = {"swap": "SV;", "a_to_b": "AB;", "b_to_a": "BA;", "clar_clear": "RC;",
-                "atu_tune": "AC002;", "zin": self.profile["cmd"]["zi"], "qmb_store": "QI;", "qmb_recall": "QR;",
+        cmds = {"swap": "SV;", "a_to_b": self.profile["cmd"]["a_to_b"], "b_to_a": "BA;", "clar_clear": "RC;" if self._usable("RC") else "CF001+0000;",
+                "atu_tune": self.profile["cmd"]["atu_tune"] or self.profile["cmd"]["atu_set"] % 2, "zin": self.profile["cmd"]["zi"], "qmb_store": "QI;", "qmb_recall": "QR;",
                 "band_up": "BU0;", "band_down": "BD0;"}
         c = cmds.get(name)
         if not c or not self._usable(c):
@@ -912,6 +1049,12 @@ class CatEngine:
         c = ("RU%04d;" if hz > 0 else "RD%04d;") % min(9999, abs(hz))
         if self._usable(c):
             self.send(c)
+        elif self.profile["cmd"]["rit"] == "CF710":              # bez RU/RD: wartość bezwzględna
+            v = max(-9999, min(9999, int(self.state.get("clar") or 0) + hz))
+            self.state["clar"] = v
+            self.hold("clar")
+            self.on_change({"clar": v})
+            self.send("CF001%+05d;" % v, key="CF")
 
 
     # ------------------------------------------------------------ zasilanie
@@ -982,9 +1125,11 @@ class CatEngine:
         ev.wait(timeout)
 
 
-def power_on_port(port, baud, stopbits=1):
+def power_on_port(port, baud, stopbits=0, settings=None, model=""):
     """Włączenie radia, gdy program nie jest jeszcze połączony (radio wyłączone nie odpowiada na ID)."""
-    ser = open_serial(port, baud or 38400, stopbits)
+    ok = portmod.recall(settings, port, model) or {}
+    ser = open_serial(port, baud or ok.get("baud") or (rigs.PROFILES.get(model) or {}).get("baud") or 38400, stopbits or ok.get("stop") or 2,
+                      (ok.get("rts", 0), ok.get("dtr", 0), False))
     try:
         ser.write(b"PS1;")
         time.sleep(1.2)
@@ -1011,7 +1156,8 @@ class Radio:
         d["_errs"] = (OldErr, IkErr)
         d["settings"] = settings if settings is not None else {}
         ov = overrides
-        d["engines"] = {"new": CatEngine(on_change=on_change, overrides=ov), "old": OldCatEngine(on_change=on_change, overrides=ov),
+        d["engines"] = {"new": CatEngine(on_change=on_change, overrides=ov, settings=d["settings"]),
+                        "old": OldCatEngine(on_change=on_change, overrides=ov, settings=d["settings"]),
                         "civ": CivEngine(on_change=on_change, overrides=ov, settings=d["settings"]),
                         "kenwood": KenwoodEngine(on_change=on_change, overrides=ov, settings=d["settings"]),
                         "kenth": ThEngine(on_change=on_change, overrides=ov, settings=d["settings"])}
@@ -1044,9 +1190,10 @@ class Radio:
     def engine(self):
         return self.__dict__["_eng"]
 
-    def connect(self, port, baud=0, model="auto", stopbits=1):
+    def connect(self, port, baud=0, model="auto", stopbits=0, quick=False):
+        """stopbits: 1, 2 albo 0 = automatycznie. quick: ponowne łączenie w tle, próba tylko ostatniego ustawienia."""
         with self.__dict__["_clock"]:             # dwa połączenia naraz (PC i telefon) - po kolei
-            return self._connect(port, baud, model, stopbits)
+            return self._connect(port, baud, model, stopbits, quick)
 
     def set_auto_info(self, on):
         e = self.__dict__["new"]
@@ -1067,15 +1214,15 @@ class Radio:
         d["_eng"] = eng
         return eng
 
-    def _one(self, port, baud, model, stopbits):
+    def _one(self, port, baud, model, stopbits, quick=False):
         p = rigs.PROFILES[model]
         eng = self._use(p["protocol"])
         try:
-            return eng.connect(port, baud, model, stopbits if stopbits != 1 else p.get("stopbits", 1 if p["protocol"] != "old" else 2))
+            return eng.connect(port, baud, model, stopbits, quick=quick)
         except self._errs as e:
             raise CatError(str(e))
 
-    def _connect(self, port, baud, model, stopbits):
+    def _connect(self, port, baud, model, stopbits, quick=False):
         d = self.__dict__
         up = port.upper()
         if up == "SIM":
@@ -1087,7 +1234,7 @@ class Radio:
             if model in rigs.PROFILES:
                 port = "SIM:" + model
         if model in rigs.PROFILES:
-            return self._one(port, baud, model, stopbits)
+            return self._one(port, baud, model, stopbits, quick)
         # Auto: najpierw ostatnio wykryty model, potem Yaesu, Kenwood HF, Icom, Kenwood TM/TH
         step = d["on_step"] or (lambda t: None)
         last = d["last_auto"] or d["settings"].get("last_model")
@@ -1095,9 +1242,10 @@ class Radio:
             pr = rigs.PROFILES[last]["protocol"]
             step("Szukam radia (%s)…" % rigs.PROFILES[last]["name"])
             try:
-                return self._auto(pr, port, baud, stopbits, hint=last)
+                return self._auto(pr, port, baud, stopbits, hint=last, quick=quick)
             except CatError:
-                pass
+                if quick:
+                    raise
         err = None
         d["new"].other = ""
         order = [("new", "Yaesu"), ("kenwood", "Kenwood"), ("civ", "Icom"), ("kenth", "Kenwood TM/TH")]
@@ -1106,7 +1254,7 @@ class Radio:
                 continue
             step("Szukam radia: %s…" % name)
             try:
-                return self._auto(pr, port, baud, stopbits)
+                return self._auto(pr, port, baud, stopbits, quick=quick)
             except CatError as e:
                 if "Nie można otworzyć" in str(e) or "wybierz model ręcznie" in str(e).lower() or "wybierz go ręcznie" in str(e):
                     raise
@@ -1114,15 +1262,15 @@ class Radio:
         raise CatError("Nie wykryto radia na %s. Sprawdź port, prędkość i czy radio jest włączone. Starsze modele (np. Yaesu FT-817/857, "
                        "Icom sprzed 2000 r.) nie przedstawiają się przez CAT – wybierz model ręcznie." % port)
 
-    def _auto(self, proto, port, baud, stopbits, hint=None):
+    def _auto(self, proto, port, baud, stopbits, hint=None, quick=False):
         eng = self._use(proto)
         try:
             if hint and proto == "kenwood":
-                r = eng.connect(port, baud or self.__dict__.get("last_baud", 0), "auto", stopbits)
+                r = eng.connect(port, baud or self.__dict__.get("last_baud", 0), "auto", stopbits, quick=quick)
             elif hint:
-                r = eng.connect(port, baud or self.__dict__.get("last_baud", 0) or rigs.PROFILES[hint]["baud"], "auto", stopbits)
+                r = eng.connect(port, baud or self.__dict__.get("last_baud", 0) or rigs.PROFILES[hint]["baud"], "auto", stopbits, quick=quick)
             else:
-                r = eng.connect(port, baud, "auto", stopbits)
+                r = eng.connect(port, baud, "auto", stopbits, quick=quick)
             self.__dict__["last_auto"] = eng.model
             self.__dict__["last_baud"] = eng.state.get("baud", 0)
             return r
@@ -1130,22 +1278,24 @@ class Radio:
             raise CatError(str(e))
 
 
-def power_on_any(port, model, baud=0, stopbits=1, settings=None):
+def power_on_any(port, model, baud=0, stopbits=0, settings=None):
     """Włączenie radia, z którym program nie jest połączony."""
     p = rigs.PROFILES[model]
     pr = p["protocol"]
     if pr == "new":
-        return power_on_port(port, baud, stopbits)
+        return power_on_port(port, baud, stopbits, settings, model)
     if pr == "old":
         from .oldcat import power_on_port as old_on
-        return old_on(port, model, baud)
+        return old_on(port, model, baud, settings)
     from .civ import CivEngine
     from .kenwood import KenwoodEngine
     if pr == "kenth":
         raise CatError("%s nie włącza się przez CAT" % p["name"])
     e = (CivEngine if pr == "civ" else KenwoodEngine)(settings=settings or {})
     for b in [baud] if baud else [p["baud"], 9600] if pr == "kenwood" else [p["baud"]]:
-        e.ser = e._open(port, b, model, stopbits)
+        ok = portmod.recall(settings, port, model) or {}
+        e.ser = e._open(port, ok.get("baud") or b, model, stopbits or ok.get("stop") or p.get("stopbits", 1),
+                        (ok.get("rts", 0), ok.get("dtr", 0), False))
         try:
             e._reset_rx()
             if pr == "civ":

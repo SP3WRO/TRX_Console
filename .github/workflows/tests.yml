@@ -16,6 +16,6 @@ jobs:
       - name: Testy na symulatorach / Simulator tests
         working-directory: pc
         run: |
-          for t in test_242 test_link test_server test_ik test_nowy_cat test_stary_cat test_21; do
+          for t in test_port test_242 test_link test_server test_ik test_nowy_cat test_stary_cat test_21 test_formaty; do
             echo "::group::$t"; python "tests/$t.py" || { echo "::error::$t"; exit 1; }; echo "::endgroup::"
           done

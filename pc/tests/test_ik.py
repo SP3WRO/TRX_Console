@@ -24,6 +24,7 @@ def run(m):
     want_caps = {k: bool(v) for k, v in rigs.PROFILES[m]["caps"].items()}
     r.connect("SIM", 0, m)
     sim = r.engine.ser
+    wrong = set()                                # polecenia niezgodne z instrukcją (sprawdza symulator)
     p = r.profile
     chk = lambda ok, t: bad.append(t) if not ok else None
     chk(not p["unsupported"], "odrzucone: %s" % sorted(p["unsupported"]))
@@ -43,7 +44,7 @@ def run(m):
         chk(wait(lambda: r.state["mode_a"] == md), "tryb %s -> %s" % (md, r.state["mode_a"]))
     r.set_mode("FM" if "FM" in p["modes"] else "USB"); get()
     c = p["caps"]
-    if not m.startswith(("TM", "TH")):
+    if c["vfo_b"]:
         r.set_freq(home[3] + 25_000, "B"); get(); r.engine._hold.clear(); time.sleep(0.05)
         chk(wait(lambda: r.state.get("freq_b") == home[3] + 25_000), "VFO-B %s" % r.state.get("freq_b"))
         chk(r.state["freq_a"] == home[3], "VFO-A zepsute przez B")
@@ -80,7 +81,7 @@ def run(m):
             chk(wait(lambda: (r.state.get("po") or "PO" not in c["meters"]) and (r.state.get("swr") or "SWR" not in c["meters"])), "mierniki TX %s %s" % (r.state.get("po"), r.state.get("swr")))
         r.ptt(False); chk(wait(lambda: not sim.tx), "PTT wył."); r.engine._hold.clear(); time.sleep(0.05)
         chk(wait(lambda: not r.state["tx"]), "stan RX")
-        r.ptt(True); wait(lambda: sim.tx); r.disconnect(); chk(not sim.tx, "nadajnik po rozłączeniu")
+        r.ptt(True); wait(lambda: sim.tx); wrong |= set(getattr(sim, "rejected", ())); r.disconnect(); chk(not sim.tx, "nadajnik po rozłączeniu")
         r.connect("SIM", 0, m); sim = r.engine.ser
     else:
         chk(r.ptt(True) is False, "PTT powinno być niedostępne")
@@ -146,6 +147,9 @@ def run(m):
         r.power(False); chk(wait(lambda: not sim.on), "wyłączenie"); time.sleep(0.1)
         r.power(True); chk(wait(lambda: sim.on and r.state["power_on"], 5), "włączenie")
     r.disconnect()
+    wrong |= set(getattr(sim, "rejected", ()))
+    wrong -= {"IF"} if m in ("TS-890S", "TS-990S") else set()        # próba rozpoznania wersji oprogramowania
+    chk(not wrong, "niezgodne z instrukcją: %s" % sorted(wrong)[:12])
     return bad
 
 

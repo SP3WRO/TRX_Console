@@ -40,7 +40,12 @@ TONES42 = [67.0, 69.3, 71.9, 74.4, 77.0, 79.7, 82.5, 85.4, 88.5, 91.5, 94.8, 97.
 KENTH = {"TH-D7", "TH-D72", "TH-D74", "TH-D75", "TH-F6A", "TH-F7E", "TH-G71", "TM-D700", "TM-D710", "TM-V7", "TM-V71"}
 # modele z poleceniami sprawdzonymi z instrukcją CAT/CI-V danego radia
 MANUAL = {"IC-9700", "IC-7300", "IC-7300MK2", "IC-705", "IC-905", "IC-7100", "IC-7600", "IC-7700", "IC-7851", "IC-7410", "IC-9100",
-          "IC-718", "IC-703", "IC-910H", "IC-746PRO", "IC-7000", "TS-590S", "TS-590SG", "TS-890S", "TS-990S", "TS-480SAT",
+          "IC-718", "IC-703", "IC-910H", "IC-746", "IC-746PRO", "IC-7000", "IC-7200", "IC-756", "IC-756PRO", "IC-7610", "IC-7800", "IC-706", "IC-821H",
+          "ID-4100", "ID-5100", "IC-2730",
+          # tabela poleceń z „Icom CI-V Reference Manual” (1993)
+          "IC-271", "IC-275", "IC-375", "IC-471", "IC-475", "IC-575", "IC-725", "IC-726", "IC-728", "IC-729", "IC-735", "IC-737", "IC-751", "IC-761",
+          "IC-765", "IC-781", "IC-970", "IC-1275", "IC-R71", "IC-R72", "IC-R7000", "IC-R7100", "IC-R9000",
+          "TS-790", "TS-590S", "TS-590SG", "TS-890S", "TS-990S", "TS-480SAT",
           "TS-480HX", "TS-2000", "TS-870S", "TS-570D", "TS-570S"}
 
 ICOM_ORDER = ["IC-7300", "IC-7300MK2", "IC-7610", "IC-7760", "IC-7851", "IC-7800", "IC-7700", "IC-7600", "IC-7410", "IC-7200", "IC-705",
@@ -118,9 +123,9 @@ def _caps(m, d, proto):
          "split": d["split"], "swap": "XCHG" in ops, "a_to_b": "CPY" in ops, "rpt": d["rptr"], "offset": d["offs"],
          "tone": d["tone"] or d["tsql"], "power_onoff": d["ps"], "ptt": d["ptt"], "contour": False, "fine": False, "txw": False,
          "zin": False, "qmb": False, "band_updown": "BAND_UP" in ops, "mycall": False, "menu": False, "mt": False,
-         "read_back": True, "catalog": True, "vfo_b": True}
+         "read_back": True, "catalog": True, "vfo_b": not d.get("novfob")}
     if proto == "civ":
-        c["ipo"] = ["OFF"] + ["P.AMP%d" % (i + 1) for i in range(d["pre"])] if d["pre"] else []
+        c["ipo"] = d.get("pren") or (["OFF"] + ["P.AMP%d" % (i + 1) for i in range(d["pre"])] if d["pre"] else [])
         c["att"] = ["OFF"] + ["%ddB" % a for a in d["att"]] if d["att"] else []
         c["agc"] = [a for a, _ in d["agcl"]]
         c["rit"] = "RIT" in sf
@@ -140,7 +145,7 @@ def _caps(m, d, proto):
         c["mem_clear"] = "MCL" in ops
         c["dcs_ok"] = d["dcs"]
         lvl = {"af": [0, 255, 1], "rf": [0, 255, 1], "sql": [0, 100, 1], "mic": [0, 100, 1], "pwr": [0, 100, 1],
-               "ks": [6, 48, 1], "nr_level": [0, 15, 1], "width": [0, 49, 1]}
+               "ks": [6, d.get("ksmax", 48), 1], "nr_level": [0, 15, 1], "width": [0, 49, 1]}
     elif proto == "kenwood":
         big = m in ("TS-890S", "TS-990S")
         c["rit"] = c["xit"] = c["clar"] = bool(d["rit"])
@@ -159,15 +164,15 @@ def _caps(m, d, proto):
         if m in ("TS-590S", "TS-590SG", "TS-890S", "TS-480SAT", "TS-480HX", "TS-990S", "TS-2000", "TS-570D", "TS-570S"):
             c["tone"] = True
         if big:
-            c["notch"] = False
+            c["notch"] = True
             c["vox"] = c["ks"] = c["mic"] = c["lock"] = c["nr_level"] = c["proc"] = True
         c["a_to_b"] = c["a_to_b"] or m in ("TS-890S", "TS-480SAT", "TS-480HX", "TS-590S", "TS-590SG", "TS-2000")
         c["qmb"] = m in ("TS-890S", "TS-990S", "TS-590S", "TS-590SG", "TS-480SAT", "TS-480HX", "TS-2000")
         c["band_updown"] = m in ("TS-890S", "TS-990S", "TS-590S", "TS-590SG", "TS-480SAT", "TS-480HX", "TS-2000")
         c["atu"] = c["atu"] or m in ("TS-870S", "TS-990S")
         c["atu_tune"] = c["atu"]
-        c["shift"] = m in ("TS-480SAT", "TS-480HX", "TS-2000", "TS-870S", "TS-570D", "TS-570S")
-        c["dt"] = m == "TS-890S"
+        c["shift"] = m in ("TS-480SAT", "TS-480HX", "TS-570D", "TS-570S")
+        c["dt"] = big
         c["pwr_pct"] = False
         if m in OLDK:
             for k in ("af", "rf", "sql", "mic", "pwr", "ks", "nr_level", "nb", "nr", "dnf", "notch", "proc", "vox", "atu", "atu_tune", "tone",
@@ -179,6 +184,8 @@ def _caps(m, d, proto):
             c["rit"] = c["clar"] = m not in ("TRC-80", "R-5000")
             c["xit"] = c["rit"] and m not in ("TS-711", "TS-811", "TS-790", "TS-140S", "TS-680S")
             c["power_onoff"] = False
+        if m == "TS-790":
+            c["rpt"] = c["tone"] = True
         c["swap"] = True                         # zamiana częstotliwości i trybu wykonywana przez program
         old = m in ("TS-440S", "TS-140S", "TS-680S", "TS-940S", "TS-930S", "TRC-80", "R-5000", "TS-711", "TS-811", "TS-790")
         c["mem_read"] = c["mem_write"] = not old and bool(channels(m, d, proto))
@@ -189,12 +196,11 @@ def _caps(m, d, proto):
         c["dcs_ok"] = m == "TS-2000"
         gen255 = m not in ("TS-480SAT", "TS-480HX")
         lvl = {"af": [0, 255, 1], "rf": [0, 255 if gen255 else 100, 1], "sql": [0, 255, 1],
-               "mic": [0, 255 if m == "TS-870S" else 100, 1], "ks": [4 if big or m.startswith("TS-590") else 10, 60, 1],
+               "mic": [0, 255 if m in ("TS-870S", "TS-990S") else 100, 1], "ks": [4 if big or m.startswith("TS-590") else 10, 60, 1],
                "nr_level": [1 if big or m.startswith("TS-590") else 0, 10 if big or m.startswith("TS-590") else 9, 1]}
         if m == "TS-870S":
             c["ks"] = True
-        if m.startswith("TS-570"):
-            lvl["ks"] = [10, 50, 1]
+            lvl["ks"] = [1, 100, 1]
     else:
         c["ipo"], c["agc"] = [], []
         c["att"] = ["OFF", "ON"] if d["att"] else []
@@ -240,7 +246,11 @@ def _limits(m, d, proto, c):
         out.append("Odbiornik – program pokazuje tylko funkcje odbioru.")
     if proto == "civ":
         out.append("Adres CI-V w radiu musi być fabryczny (%02Xh) albo wpisany w Ustawieniach → Radio." % d["civ"])
-        if not d["x25"]:
+        if d.get("novfob"):
+            out.append("Polecenia CI-V tego radia nie rozróżniają VFO-A i VFO-B – program steruje tym, które jest wybrane w radiu.")
+        elif d.get("side"):
+            out.append("Pole VFO-B to strona B radia; jej częstotliwość widać dopiero po ustawieniu z programu.")
+        elif not d["x25"]:
             out.append("Radio nie podaje przez CI-V częstotliwości drugiego VFO – VFO-B widać dopiero po ustawieniu z programu.")
         if d["m731"]:
             out.append("Częstotliwość ma w tym radiu 4 bajty (tryb zgodności IC-735) – działa do 99,99 MHz lub wg zakresu radia.")

@@ -1,5 +1,23 @@
 # Changelog / Historia zmian
 
+## 2.4.3 – 2026-12-28
+- EN:
+  - RTS and DTR lines: the program finds the combination that the radio and the cable need, and remembers it. Both lines can also be set by hand.
+  - PTT over CAT, RTS or DTR for every make, also through a second COM port.
+  - New *Test connection* and *Test PTT* in *Settings → Radio*, with a report you can send to the author.
+  - Commands checked against the CAT manuals. Main corrections: FTDX1200 (also with the FFT-1 unit), FTDX3000/5000/9000, FT-950, FT-2000, FT-450, FTDX101, FT-710, FTX-1.
+  - Icom: corrected clock on the IC-7850/7851 and IC-705, VFO copy, attenuators, AGC and tones in many models, FM on the IC-910H.
+  - Kenwood: corrected antenna tuner on the TS-570, tones and levels on the TS-990, repeater and tone on the TS-790, RIT sign on the TS-2000, filters on the TS-870.
+  - Old Yaesu radios: S-meter, SPLIT, lock and transmit state read from the radio in most HF models. The FT-747GX, FT-757GXII and FT-767GX now report their frequency. Repeater shift and tone on the FT-817/857/897/847/100.
+- PL:
+  - Linie RTS i DTR: program sam znajduje ustawienie, którego potrzebuje radio i kabel, i je zapamiętuje. Obie linie można też ustawić ręcznie.
+  - PTT przez CAT, RTS albo DTR dla każdej marki, także przez drugi port COM.
+  - Nowe przyciski *Test połączenia* i *Test PTT* w *Ustawienia → Radio*, z raportem do wysłania autorowi.
+  - Polecenia sprawdzone z instrukcjami CAT. Główne poprawki: FTDX1200 (także z modułem FFT-1), FTDX3000/5000/9000, FT-950, FT-2000, FT-450, FTDX101, FT-710, FTX-1.
+  - Icom: poprawiony zegar w IC-7850/7851 i IC-705, kopiowanie VFO, tłumiki, AGC i tony w wielu modelach, FM w IC-910H.
+  - Kenwood: poprawiona skrzynka antenowa w TS-570, tony i poziomy w TS-990, przemienniki i ton w TS-790, znak RIT w TS-2000, filtry w TS-870.
+  - Stare Yaesu: S-metr, SPLIT, blokada i stan nadawania odczytywane z radia w większości modeli KF. FT-747GX, FT-757GXII i FT-767GX podają teraz częstotliwość. Przesunięcie i ton w FT-817/857/897/847/100.
+
 ## 2.4.2 – 2026-12-28
 - EN:
   - Ready-made Windows program (`.exe`), built by GitHub from the source code.

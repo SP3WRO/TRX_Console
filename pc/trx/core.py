@@ -13,7 +13,9 @@ import threading
 import time
 
 from . import rigs, audio as audiomod
+from . import port as portmod
 from .cat import Radio, CatError, list_ports, power_on_any
+from .diag import Diag, Stop as DiagStop
 from . import catalog, menudefs
 from .tools import RadioTools, ToolError, import_csv, export_csv
 from .iktools import EngineTools
@@ -29,9 +31,9 @@ from .voicecq import VoiceCQ
 from .wsjtx import start_wsjtx
 
 log = logging.getLogger("core")
-VERSION = "2.4.2"
+VERSION = "2.4.3"
 
-LOCAL_ONLY = {"connect", "disconnect", "settings_set", "cat_raw", "audio_start", "audio_stop",
+LOCAL_ONLY = {"cat_test", "cat_test_stop", "ptt_test", "connect", "disconnect", "settings_set", "cat_raw", "audio_start", "audio_stop",
               "voice_delete", "voice_name", "remote_pin_new", "cluster_cmd", "cat_overrides",
               "menu_write", "menu_restore", "mem_write", "mycall_write", "cat_item_set", "rpt_offset_set",
               "mem_import_csv", "mem_export_csv", "rpt_fetch", "rpt_load", "rpt_send", "firewall_check",
@@ -61,6 +63,8 @@ RPT_BANDS = ("10", "6", "4", "2", "70cm", "23cm")
 class Core:
     def __init__(self, webroot):
         self.settings = Settings()
+        self.diag = None                # trwający test połączenia
+        self._serial_saved = dict(self.settings.get("serial_ok") or {})
         self.loop = None
         self.clients = {}
         self.app = {"version": VERSION, "audio": "off", "cluster_state": "off", "rigctld_clients": 0,
@@ -240,7 +244,7 @@ class Core:
                 self._audio_wait = now + 6
                 log.warning("Audio stanęło - uruchamiam ponownie")
                 await self.loop.run_in_executor(None, self._audio_restart)
-            if self.cat.connected or self._connecting or not self.want_conn or not s.get("port") or now < nxt:
+            if self.cat.connected or self._connecting or self.diag or not self.want_conn or not s.get("port") or now < nxt:
                 continue
             await self.loop.run_in_executor(None, lambda: self._connect(s["port"], s["baud"], s["model"], s["stopbits"],
                                                                         quiet=True))
@@ -510,7 +514,9 @@ class Core:
                     self.cat.state["swr"] = 0       # wskazanie z poprzedniego nadawania jest nieaktualne
                 self.ptt_source = source
                 self.ptt_keepalive = time.time()
-                self.cat.ptt(True)
+                if self.cat.ptt(True) is False:
+                    self.ptt_source = ""
+                    return self.cat.last_error or "Radio nie przyjęło polecenia nadawania"
             else:
                 if self.ptt_source and source not in (self.ptt_source, "panic"):
                     return "PTT trzyma inne źródło (%s)" % self._src_name(self.ptt_source)
@@ -524,7 +530,7 @@ class Core:
         if src.startswith("ws:"):
             c = self.clients.get(src[3:])
             return "panel WWW" if c and c.web else "panel PC" if c and c.local else "telefon"
-        return {"voice": "VOICE CQ", "rigctld": "WSJT-X / rigctld", "rignet": "WSJT-X / rigctld"}.get(src, src)
+        return {"test": "test PTT", "voice": "VOICE CQ", "rigctld": "WSJT-X / rigctld", "rignet": "WSJT-X / rigctld"}.get(src, src)
 
     def _voice_ptt(self, on, source):
         return self.set_ptt(on, "voice")
@@ -746,11 +752,28 @@ class Core:
         if cmd == "connect":
             port = m.get("port") or s.get("port")
             s.update({"port": port, "baud": int(m.get("baud", 0) or 0), "model": m.get("model", "auto"),
-                      "stopbits": int(m.get("stopbits", 1) or 1)})
+                      "stopbits": int(m.get("stopbits", 0) or 0)})
             s.save()
             err = await self.loop.run_in_executor(None, self._connect, port, s["baud"], s["model"], s["stopbits"])
             self.want_conn = not err and bool(s.get("auto_reconnect", True))
             return err
+        if cmd == "cat_test":
+            if self.diag:
+                return "Test połączenia już trwa"
+            port = m.get("port") or s.get("port")
+            if not port:
+                return "Najpierw wybierz port COM radia w Ustawieniach"
+            if self.ptt_source:
+                return "Najpierw zakończ nadawanie"
+            self.loop.create_task(self._cat_test(c, port, m.get("model") or "auto"))
+            return None
+        if cmd == "cat_test_stop":
+            if self.diag:
+                self.diag.stop = True
+            return None
+        if cmd == "ptt_test":
+            self.loop.create_task(self._ptt_test(c))
+            return None
         if cmd == "disconnect":
             self.want_conn = False
             self.voice.stop("rozłączenie")
@@ -774,7 +797,7 @@ class Core:
             p = rigs.PROFILES[mdl]
             if p["caps"].get("power_onoff"):
                 try:
-                    await self.loop.run_in_executor(None, lambda: power_on_any(port, mdl, s.get("baud") or 0, s.get("stopbits") or 1, s))
+                    await self.loop.run_in_executor(None, lambda: power_on_any(port, mdl, s.get("baud") or 0, s.get("stopbits") or 0, s))
                 except Exception as e:
                     return "Nie udało się włączyć radia: %s" % e
                 wait = {"new": 3.0, "old": 2.0}.get(p["protocol"], 5.0)
@@ -975,10 +998,62 @@ class Core:
             return hz < 10_130_000
         return hz < b[1] + 60_000
 
+    async def _cat_test(self, c, port, model):
+        """Test połączenia: na czas testu program oddaje port, a po nim wraca do poprzedniego stanu."""
+        s = self.settings
+        was, want = self.cat.connected, self.want_conn
+        self.want_conn = False
+        self.voice.stop("test")
+        send = lambda d: self.loop.call_soon_threadsafe(c.send_json, dict(d, t="cat_test"))
+        d = self.diag = Diag(port, model if model in rigs.PROFILES else "auto", dict(s), c.lang, lambda t: send({"step": t}), VERSION)
+        try:
+            if was:
+                await self.loop.run_in_executor(None, self.cat.disconnect)
+            r = await self.loop.run_in_executor(None, d.run)
+            ok = r["ok"]
+            if ok:                       # następne łączenie zacznie od tego, co zadziałało
+                for k in {ok.get("model") or model, model}:
+                    portmod.remember(s, port, k, {"baud": ok["baud"], "stop": ok["stop"], "rts": ok["rts"], "dtr": ok["dtr"]})
+                s.save()
+            send({"done": True, "ok": bool(ok), "baud": (ok or {}).get("baud", 0), "model": (ok or {}).get("model", ""), "advice": r["advice"],
+                  "raw": r["text"]})
+        except DiagStop:
+            send({"done": True, "stopped": True, "ok": False, "advice": [], "raw": "\n".join(d.out)})
+        except Exception as e:
+            log.exception("test połączenia")
+            send({"done": True, "ok": False, "advice": [str(e)], "raw": "\n".join(d.out)})
+        finally:
+            self.diag = None
+            self.want_conn = want
+            self._lost_at = time.time()
+
+    async def _ptt_test(self, c):
+        """Sekunda nadawania wybraną metodą PTT i sprawdzenie, czy radio samo potwierdza nadawanie."""
+        err = self.set_ptt(True, "test")
+        if err:
+            c.send_json({"t": "error", "msg": err})
+            return
+        try:
+            await asyncio.sleep(1.2)
+            tx, reads = bool(self.cat.state.get("tx")), self.cat.reads_tx()
+        finally:
+            self.set_ptt(False, "test")
+        await asyncio.sleep(0.9)
+        still = reads and bool(self.cat.state.get("tx"))
+        if not reads:
+            m = "Sprawdź na wyświetlaczu, czy radio przez sekundę nadawało. Ten model nie zgłasza nadawania przez CAT."
+        elif still:
+            m = "UWAGA: radio nadal nadaje po puszczeniu PTT! Wyłącz nadawanie w radiu i sprawdź, czy linia RTS lub DTR nie trzyma PTT."
+        elif tx:
+            m = "PTT działa: radio potwierdziło nadawanie i wróciło na odbiór."
+        else:
+            m = "Radio nie przeszło na nadawanie. Zmień metodę PTT (CAT, RTS, DTR) albo port PTT."
+        c.send_json({"t": "ptt_test", "ok": tx and not still if reads else None, "msg": m})
+
     def _connect(self, port, baud, model, stopbits, quiet=False):
         self._connecting = True
         try:
-            self.cat.connect(port, int(baud or 0), model or "auto", int(stopbits or 1))
+            self.cat.connect(port, int(baud or 0), model or "auto", int(stopbits or 0), quick=quiet)
         except Exception as e:
             if not quiet:
                 self.notify({"connected": False, "error": str(e), "waiting": self.want_conn})
@@ -992,8 +1067,9 @@ class Core:
                 self.cat.ptt(False)
             except Exception as e:
                 log.warning("zwolnienie PTT po połączeniu: %s", e)
-        if self.settings.get("last_model") != self.cat.model:
+        if self.settings.get("last_model") != self.cat.model or self.settings.get("serial_ok") != self._serial_saved:
             self.settings["last_model"] = self.cat.model
+            self._serial_saved = dict(self.settings.get("serial_ok") or {})
             self.settings.save()
         if (self.settings.get("clock_autosync", True) and self.cat.profile["caps"].get("dt")):
             try:
@@ -1009,12 +1085,14 @@ class Core:
     async def _settings_set(self, new):
         s = self.settings
         old = dict(s)
-        allowed = set(s.keys()) - {"memories", "band_mem", "freq_names", "remote_prep_backup", "remote_pin", "admin_pw", "server_mode", "link_servers",
+        allowed = set(s.keys()) - {"memories", "band_mem", "freq_names", "remote_prep_backup", "remote_pin", "admin_pw", "server_mode", "link_servers", "serial_ok", "cfg_ver",
                                  "https_port"}
         for k, v in new.items():
             if k in allowed:
                 s[k] = v
         s.save()
+        if self.cat.connected and any(old.get(k) != s.get(k) for k in ("cat_rts", "cat_dtr", "ptt_line", "ptt_port", "stopbits", "civ_addr")):
+            self.notify({"info": "Zmiany portu i PTT zadziałają po ponownym połączeniu z radiem"})
         self.cat.poll_interval = float(s.get("poll", 0.15))
         self.audio.mic_gain = max(0.1, min(4.0, float(s.get("mic_gain") or 100) / 100))
         if bool(old.get("cat_ai", True)) != bool(s.get("cat_ai", True)):
@@ -1150,6 +1228,8 @@ async def _tool(self, c, m):
             return reply(data)
         if not self.cat.connected:
             raise ToolError("Radio nie jest połączone")
+        if op == "cat_item_set" and self.cat.protocol == "old" and m.get("id") in ("os", "ct", "cn"):
+            return reply({"ok": bool(self.cat.engine.fm_item(m["id"], m.get("v") or 0))})
         if op in NEW_ONLY and self.cat.protocol == "old":
             raise ToolError("%s używa starego (binarnego) protokołu CAT – ta funkcja jest niedostępna. "
                             "Pamięci zaprogramuj przez eksport CSV do CHIRP." % self.cat.model)
@@ -1169,10 +1249,10 @@ async def _tool(self, c, m):
             if ik:
                 T.apply_fm(r.get("shift", 0), 2 if r.get("ctcss") else 0, r.get("ctcss"), r.get("offset_hz"))
             else:
-                T.apply_fm(r.get("shift", 0), 2 if r.get("ctcss") else 0, r.get("ctcss"))
+                T.apply_fm(r.get("shift", 0), 2 if r.get("ctcss") else 0, r.get("ctcss"), r.get("offset_hz"))
             data = {"call": r["call"], "hz": r["out_hz"], "warn": ""}
             caps = self.cat.profile["caps"]
-            if ik and r.get("shift") and not caps.get("rpt") and not caps.get("split"):
+            if (ik or self.cat.protocol == "old") and r.get("shift") and not caps.get("rpt") and (not ik or not caps.get("split")):
                 data["warn"] = "To radio nie ustawia przesunięcia przez CAT - ustaw je ręcznie"
             key = RPT_KEY.get(r["band"])
             if r.get("shift") and key and self.cat.protocol == "new" and not self.tools_busy:

@@ -16,7 +16,7 @@
 
 ## 1. Windows: instalacja
 
-Rozpakuj `TRX-Console-2.4.2-Windows-exe.zip` i uruchom `TRX Console by SP3WRO.exe`; Python nie jest potrzebny. Program [nie jest jeszcze podpisany](../CODE_SIGNING.md), więc SmartScreen może go za pierwszym razem zatrzymać: *Więcej informacji → Uruchom mimo to*.
+Rozpakuj `TRX-Console-2.4.3-Windows-exe.zip` i uruchom `TRX Console by SP3WRO.exe`; Python nie jest potrzebny. Program [nie jest jeszcze podpisany](../CODE_SIGNING.md), więc SmartScreen może go za pierwszym razem zatrzymać: *Więcej informacji → Uruchom mimo to*.
 
 Uruchomienie ze źródeł:
 
@@ -32,7 +32,7 @@ Otwórz *Ustawienia → Radio*, wybierz port i model, potem *Połącz*. Strona p
 
 | Radio | Port i ustawienia |
 |---|---|
-| **Yaesu z CAT ASCII** | Port *Enhanced* (CP2105, zwykle wyższy numer COM). Model i prędkość mogą zostać na *Auto*. |
+| **Yaesu z CAT ASCII** | Radio z USB: port *Enhanced* (CP2105, zwykle wyższy numer COM). Radio z gniazdem RS-232 (np. FTDX1200, FTDX3000, FT-950): prosty kabel RS-232. Model i prędkość mogą zostać na *Auto*. |
 | **Stare Yaesu z CAT binarnym** | Model wybierz ręcznie, bo te radia się nie przedstawiają. 4800 bd, 2 bity stopu (FT-847: 57600 bd). |
 | **Icom** | *Adres CI-V* zostaw pusty, jeśli nie był zmieniany w radiu. Prędkość musi być taka jak w radiu. Do widma RF potrzebne jest 115200 bd przez USB, a w IC-7300 także *CI-V USB Port = Unlink*. *USB SEND* ustaw na OFF. Starsze modele wymagają interfejsu CI-V (CT-17 lub zgodny). |
 | **Kenwood HF** | Prędkość COM jak w menu radia. Modele z RS-232 wymagają pełnego kabla z RTS/CTS, a najstarsze interfejsu IF-232C. |
@@ -41,6 +41,27 @@ Otwórz *Ustawienia → Radio*, wybierz port i model, potem *Połącz*. Strona p
 *Auto* rozpoznaje Yaesu z CAT ASCII, Icom i Kenwood. Pierwsze szukanie może trwać kilkanaście sekund.
 
 Kliknij nazwę modelu u góry, żeby zobaczyć protokół, źródło zestawu poleceń i znane ograniczenia.
+
+### Gdy radio się nie łączy
+
+Kliknij *Test połączenia* w *Ustawienia → Radio*. Program sprawdza po kolei prędkości oraz linie RTS i DTR, a potem pokazuje, co ustawić. Raport z testu możesz skopiować albo wysłać autorowi przez GitHub.
+
+Test może na chwilę włączyć nadawanie, jeśli Twój interfejs steruje PTT linią RTS lub DTR. Przed testem podłącz antenę albo sztuczne obciążenie.
+
+| Ustawienie | Kiedy je zmienić |
+|---|---|
+| **Linia RTS, linia DTR** | Zostaw *auto*. Program zaczyna z obiema liniami wyłączonymi i włącza je dopiero, gdy radio milczy. Działające ustawienie zapamiętuje dla portu i modelu. *Zawsze włączona* lub *zawsze wyłączona* wybierz tylko wtedy, gdy wymaga tego instrukcja interfejsu. |
+| **Bity stopu** | Zostaw *auto*. Program wybiera wartość właściwą dla modelu. |
+
+### PTT (nadawanie)
+
+| Sposób | Kiedy |
+|---|---|
+| **poleceniem CAT** | Domyślnie, jeśli radio to potrafi. |
+| **linią RTS** albo **linią DTR** | Gdy radio nie ma PTT przez CAT albo gdy interfejs (np. Digirig) ma PTT na tej linii. |
+| **port PTT** | Wskaż drugi port COM, jeśli PTT jest na innym porcie niż CAT. |
+
+*Test PTT* włącza nadawanie na około sekundę. Ustaw małą moc i podłącz antenę albo sztuczne obciążenie.
 
 **Włączanie i wyłączanie:** przycisk ⏻ działa także bez połączenia z radiem, jeśli dany model to potrafi.
 
@@ -119,8 +140,8 @@ Podłącz radio przez USB do komputera z Linuksem bez monitora, np. Raspberry Pi
 **Wymagania:** Debian 11+, Ubuntu 22.04+ albo Raspberry Pi OS (Bullseye lub nowszy), Python 3.9+, systemd, internet podczas instalacji. Instalator był sprawdzany na Ubuntu 24.04.
 
 ```
-tar xzf TRX-Console-2.4.2-Linux.tar.gz
-cd TRX-Console-2.4.2-Linux/linux
+tar xzf TRX-Console-2.4.3-Linux.tar.gz
+cd TRX-Console-2.4.3-Linux/linux
 sudo ./install.sh
 ```
 
@@ -173,13 +194,14 @@ Otwórz `https://ADRES:7843/`. Przeglądarka ostrzeże o nieznanym certyfikacie,
 
 Pasma i funkcje każdego modelu: [tabela radiostacji](RADIOS.md).
 
-- **Yaesu (33):** FTDX10, FT-991A, FT-991, FT-891, FTDX101D, FTDX101MP, FT-710, FTX-1, FTDX3000, FTDX1200, FT-950, FT-2000 / FT-2000D, FTDX5000, FTDX9000 (D/MP/Contest), FT-450D, FT-450, FT-817 / FT-817ND, FT-818ND, FT-857 / FT-857D, FT-897 / FT-897D, FT-847, FT-100 / FT-100D, FT-920, FT-1000MP / MARK-V / Field, FT-1000D, FT-990, FT-900, FT-890, FT-840, FT-747GX, FT-757GX / GXII, FT-767GX, FT-736R
+- **Yaesu (33):** FTDX10, FT-991A, FT-991, FT-891, FTDX101D, FTDX101MP, FT-710, FTX-1, FTDX3000, FTDX1200, FT-950, FT-2000 / FT-2000D, FTDX5000, FTDX9000 (D/MP/Contest), FT-450D, FT-450, FT-817 / FT-817ND, FT-818ND, FT-857 / FT-857D, FT-897 / FT-897D, FT-847, FT-100 / FT-100D, FT-920, FT-1000MP / MARK-V / Field, FT-1000D, FT-990, FT-900, FT-890, FT-840, FT-747GX, FT-757GXII (i FT-757GX), FT-767GX, FT-736R
 - **Icom (73):** IC-7300, IC-7300MK2, IC-7610, IC-7760, IC-7850 / IC-7851, IC-7800, IC-7700, IC-7600, IC-7410, IC-7200, IC-705, IC-905, IC-9700, IC-9100, IC-7100, IC-7000, IC-718, IC-78, IC-703, IC-706, IC-706MkII, IC-706MkIIG, IC-746, IC-746PRO, IC-756, IC-756PRO, IC-756PROII, IC-756PROIII, IC-775, IC-781, IC-765, IC-761, IC-751, IC-738, IC-737, IC-736, IC-735, IC-729, IC-728, IC-726, IC-725, IC-707, IC-910H, IC-970, IC-821H, IC-820H, IC-275, IC-271, IC-375, IC-475, IC-471, IC-575, IC-1275, ID-52A/E (PLUS), ID-51, ID-31, ID-5100, ID-4100, IC-2730, IC-R8600, IC-R9500, IC-R9000, IC-R8500, IC-R7100, IC-R7000, IC-R75, IC-R72, IC-R71, IC-R30, IC-R20, IC-R10, IC-R6, IC-RX7
 - **Kenwood (38):** TS-990S, TS-890S, TS-590SG, TS-590S, TS-480HX (200 W), TS-480SAT (100 W), TS-2000, TS-870S, TS-570S, TS-570D, TS-950SDX, TS-950S, TS-940S, TS-930S (z interfejsem), TS-850S, TS-790A/E, TS-711, TS-811, TS-690S, TS-450S, TS-440S, TS-680S, TS-140S, TS-60S, TS-50S, TRC-80, R-5000, TM-D710 / D710G, TM-V71A/E, TM-D700A/E, TM-V7A/E, TH-D75A/E, TH-D74A/E, TH-D72A/E, TH-D7A/E, TH-F7E, TH-F6A, TH-G71A/E
 
 - **Sprawdzone na prawdziwym radiu:** autor używa programu z FT-991A. Pozostałe modele, w tym wszystkie Icom i Kenwood, sprawdzono tylko na symulatorach.
-- **Stary binarny CAT Yaesu:** częstotliwość, tryb, PTT, VFO i split oraz to, co ma dany model; bez poziomów, menu i pamięci.
-- **FTX-1:** pamięci są wyłączone do czasu sprawdzenia na radiu.
+- **Stary binarny CAT Yaesu:** częstotliwość, tryb, PTT, VFO i split oraz to, co ma dany model (S-metr, blokada, skrzynka antenowa, przemiennik); bez poziomów, menu i pamięci.
+- **Źródło poleceń:** 91 modeli sprawdzono z instrukcją producenta. Dla 53 nie znaleziono instrukcji poleceń i dane pochodzą z tabel hamlib.
+- **FTX-1:** pamięci tylko do odczytu, do czasu sprawdzenia na radiu.
 - **Pamięci:** w IC-7610, IC-7800, IC-7000 i części starszych Icomów możliwy jest tylko zapis, bez nazw. W TS-990S tylko odczyt. W IC-705 i IC-905 działają grupy 00–04.
 - **Mierniki:** kalibracja PO, SWR, IDD i VDD jest przybliżona.
 - **Bez obsługi**, bo używają innych protokołów: morskie Icom IC-M…, IC-PCR…, IC-F8101, IC-92D i ID-1.
@@ -195,5 +217,5 @@ docs/      instrukcje
 
 - **Ustawienia:** `%APPDATA%\TRXConsole` na Windows, `~/.trxconsole` na Linuksie, `/var/lib/trxconsole/.trxconsole` na serwerze.
 - **Aplikacja na Androida:** otwórz `android` w Android Studio albo uruchom `./gradlew assembleDebug`. Samodzielnie zbudowany APK ma Twój klucz, więc najpierw odinstaluj wydaną wersję.
-- **Testy** (bez radia), w katalogu `pc`: `python tests/test_ik.py`, `test_nowy_cat.py`, `test_stary_cat.py`, `test_21.py`, a na Linuksie także `test_server.py`, `test_link.py` i `test_242.py`. GitHub uruchamia je wszystkie po każdej zmianie.
+- **Testy** (bez radia), w katalogu `pc`: `python tests/test_port.py`, `test_formaty.py`, `test_ik.py`, `test_nowy_cat.py`, `test_stary_cat.py`, `test_21.py`, a na Linuksie także `test_server.py`, `test_link.py` i `test_242.py`. GitHub uruchamia je wszystkie po każdej zmianie.
 - **Program dla Windows:** `pc\build_exe.bat` albo [zadanie](../.github/workflows/windows.yml), które wykonuje GitHub.

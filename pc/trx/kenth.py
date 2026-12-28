@@ -5,6 +5,7 @@ Program steruje pasmem A.
 """
 import time
 
+from . import port as portmod
 from . import rigs_ik
 from .ikbase import CatError, Rejected, NoReply, near
 from .kenwood import LineEngine
@@ -25,16 +26,11 @@ IDS = {"TM-D710": "TM-D710", "TM-D710G": "TM-D710", "TM-V71": "TM-V71", "TM-D700
        "TH-D72": "TH-D72", "TH-D74": "TH-D74", "TH-D75": "TH-D75", "TH-F6": "TH-F6A", "TH-F7": "TH-F7E", "TH-G71": "TH-G71"}
 
 
-def open_serial(port, baud, model="auto", stopbits=1):
+def open_serial(port, baud, model="auto", stopbits=1, plan=(1, 1, False)):
     if port.upper().startswith("SIM"):
         from .iksim import ThSim
         return ThSim(port.split(":", 1)[1] if ":" in port else model)
-    import serial
-    s = serial.Serial()
-    s.port, s.baudrate, s.timeout, s.write_timeout = port, baud, 0.02, 1
-    s.rts, s.dtr = True, True
-    s.open()
-    return s
+    return portmod.open_port(port, baud, stopbits, *plan)
 
 
 class ThEngine(LineEngine):
@@ -45,10 +41,10 @@ class ThEngine(LineEngine):
     def bauds(self, model):
         return [9600, 57600, 38400, 19200] if not model.startswith("TH") else [9600, 57600]
 
-    def _open(self, port, baud, model, stopbits):
+    def _open(self, port, baud, model, stopbits, plan=(1, 1, False)):
         self._tmo = 0.35 + 500.0 / baud
         self._baud, self._kid = baud, ""
-        return open_serial(port, baud, model)
+        return open_serial(port, baud, model, stopbits, plan)
 
     def _hello(self, model):
         try:

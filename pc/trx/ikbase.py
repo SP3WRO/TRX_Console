@@ -9,6 +9,7 @@ import threading
 import time
 from collections import OrderedDict
 
+from . import port as portmod
 from . import rigs
 from .menudefs import CTCSS
 
@@ -38,7 +39,7 @@ class EngineBase:
     def __init__(self, on_change=None, overrides=None, settings=None):
         self.on_change = on_change or (lambda d: None)
         self.overrides = overrides or {}
-        self.settings = settings or {}
+        self.settings = settings if settings is not None else {}
         self.ser = None
         self.profile = None
         self.model = None
@@ -60,6 +61,9 @@ class EngineBase:
         self.auto_info = True
         self._tx_off = False
         self.ptt_line = "cat"
+        self._cat_ptt = False
+        self.pttl = None
+        self._plan = (0, 0, False)
         self._noresp = 0
         self._bad = {}
         self._good = set()
@@ -67,42 +71,74 @@ class EngineBase:
         self._si = 0
 
     # ------------------------------------------------------------ połączenie
-    def connect(self, port, baud=0, model="auto", stopbits=1):
+    def native_usb(self, model):
+        """Radio z własnym USB: linie RTS/DTR nie zasilają kabla, a mogą być przypisane do SEND."""
+        return False
+
+    def connect(self, port, baud=0, model="auto", stopbits=0, quick=False):
         self.disconnect()
         bauds = [baud] if baud else self.bauds(model)
-        err = None
-        for b in bauds:
-            try:
-                self.ser = self._open(port, b, model, stopbits)
-            except Exception as e:
-                raise CatError("Nie można otworzyć %s: %s" % (port, e))
-            self._reset_rx()
-            try:
-                m = self._hello(model)
-            except CatError as e:
-                m, err = None, e
-            if m:
-                return self._start(m, port, b)
+        prof = rigs.PROFILES.get(model) or {}
+        sim = port.upper().startswith("SIM")
+        tries = portmod.attempts(self.settings, port, model, self.protocol, bauds, stopbits, prof.get("stopbits", 1), scan=model == "auto",
+                                 native_usb=self.native_usb(model), quick=quick)
+        if sim:
+            tries = [(bauds[0], 1, (0, 0, False))]
+        err, cur = None, None
+        try:
+            for b, st, plan in tries:
+                if cur != (b, st, plan[2]):
+                    self._close()
+                    try:
+                        self.ser = self._open(port, b, model, st, plan)
+                    except Exception as e:
+                        raise CatError("Nie można otworzyć %s: %s" % (port, e))
+                    cur = (b, st, plan[2])
+                else:
+                    portmod.set_lines(self.ser, plan)
+                portmod.wait_lines()
+                self._reset_rx()
+                try:
+                    m = self._hello(model)
+                except CatError as e:
+                    m, err = None, e if not isinstance(e, NoReply) or err is None else err
+                    if not self.ser:
+                        cur = None
+                if m:
+                    self._plan = plan
+                    r = self._start(m, port, b, st)
+                    for k in {m, model}:
+                        portmod.remember(self.settings, port, k, {"baud": b, "stop": st, "rts": self._plan[0], "dtr": self._plan[1]})
+                    return r
+        except CatError:
             self._close()
+            raise
+        self._close()
         raise CatError(str(err) if err and not isinstance(err, NoReply) else self._no_answer(model, bauds))
 
     def _no_answer(self, model, bauds):
         return "Radio nie odpowiada (%s bd). Sprawdź port, prędkość w menu radia i czy radio jest włączone." % ", ".join(map(str, bauds))
 
-    def _start(self, model, port, baud):
+    def _start(self, model, port, baud, stop=1):
         self.model = model
         p = dict(rigs.PROFILES[model])
         p["caps"] = dict(p["caps"])
         p["unsupported"] = set()
         self.profile = p
         self.port = port
-        self.state = {"connected": True, "model": model, "model_name": p["name"], "radio_id": self._id_text(), "baud": baud,
-                      "port": port, "power_on": True, "tx": False, "vfo_mem": "VFO"}
+        self.state = {"connected": True, "model": model, "model_name": p["name"], "radio_id": self._id_text(), "baud": baud, "stop": stop,
+                      "lines": portmod.plan_text(self._plan), "port": port, "power_on": True, "tx": False, "vfo_mem": "VFO"}
         self._bad, self._good, self._hold, self._noresp = {}, set(), {}, 0
         self.sleeping, self.paused, self._si = False, 0, 0
         self._q.clear()
-        self.ptt_line = (self.settings.get("ptt_line") or "cat") if rigs.PROFILES[model].get("band_power") else "cat"
-        if self.ptt_line in ("rts", "dtr"):
+        self.ptt_line = "cat"
+        self._cat_ptt = bool(p["caps"].get("ptt"))       # stan nadawania da się odczytać także przy PTT linią
+        if self.settings.get("ptt_line") in ("rts", "dtr") and rigs.can_tx(model):
+            try:
+                self.pttl = portmod.PttLine(self.settings, self.ser, port)
+            except Exception as e:
+                raise CatError("Nie można otworzyć portu PTT %s: %s" % (self.settings.get("ptt_port"), e))
+            self.ptt_line = self.pttl.line
             p["caps"]["ptt"] = True
         try:
             if self._tx_off or p["caps"].get("ptt"):      # poprzednie połączenie mogło się zerwać w trakcie nadawania
@@ -113,6 +149,8 @@ class EngineBase:
         self._build()
         self._after_open()
         self._probe()
+        if self.state.get("tx") and (self._plan[0] or self._plan[1]):
+            self._line_keys_tx()
         self._stop.clear()
         self._wake.clear()
         self._thread = threading.Thread(target=self._run, name="ik", daemon=True)
@@ -120,6 +158,19 @@ class EngineBase:
         self.on_change(dict(self.state, profile=self.public_profile()))
         log.info("Połączono z %s na %s @ %d", model, port, baud)
         return self.state
+
+    def _line_keys_tx(self):
+        """Po podniesieniu linii radio nadaje: interfejs używa jej jako PTT. Opuść ją natychmiast."""
+        r, d, _ = self._plan
+        for p in ((0, d, False), (r, 0, False), (0, 0, False)):
+            portmod.set_lines(self.ser, p)
+            time.sleep(0.15)
+            self._probe()
+            if not self.state.get("tx"):
+                log.warning("Linia portu włącza nadawanie - zostaje opuszczona")
+                self._plan = p
+                self.state["lines"] = portmod.plan_text(p)
+                return
 
     def _id_text(self):
         return ""
@@ -134,6 +185,9 @@ class EngineBase:
         pass
 
     def _close(self):
+        if self.pttl:
+            self.pttl.close()
+            self.pttl = None
         try:
             if self.ser:
                 self.ser.close()
@@ -188,8 +242,11 @@ class EngineBase:
 
     def _line(self, on):
         """PTT linią interfejsu (radia bez nadawania przez CAT)."""
-        setattr(self.ser, self.ptt_line, bool(on))
-        self._raw("TX", "%s=%d" % (self.ptt_line.upper(), on))
+        try:
+            self.pttl.set(on)
+        except Exception as e:
+            raise CatError("PTT: %s" % e)
+        self._raw("TX", "%s=%d%s" % (self.ptt_line.upper(), on, " (%s)" % self.settings["ptt_port"] if self.pttl.own else ""))
         self._tx_off = False
 
     # odczyt = (klucz funkcji, funkcja zwracająca słownik zmian stanu, zależny_od_trybu)
@@ -486,6 +543,9 @@ class EngineBase:
         self.q("TX", (lambda: self.w_ptt(True)) if on else self._release_tx)
         return True
 
+    def reads_tx(self):
+        return any(r[0] == "tx" for r in self.fast)
+
     def cap(self, name):
         return bool(self.profile["caps"].get(name))
 
@@ -563,7 +623,15 @@ class EngineBase:
             def off():
                 if self.state.get("tx"):
                     self._release_tx()
-                self.w_power_off()
+                try:
+                    self.w_power_off()
+                except Rejected:                 # model nie ma tego polecenia: przycisk znika, praca trwa dalej
+                    self.sleeping = False
+                    self.profile["caps"]["power_onoff"] = False
+                    self.state["power_on"] = True
+                    self.on_change({"power_on": True, "sleeping": False, "profile": self.public_profile(),
+                                    "error": "To radio nie przyjmuje wyłączania przez CAT"})
+                    return
                 self.sleeping = True
             self.q("PWR", off)
             self.state["power_on"] = False

@@ -26,7 +26,7 @@ def voice_dir():
 
 
 DEFAULTS = {
-    "port": "", "baud": 0, "model": "auto", "stopbits": 1, "auto_connect": True, "poll": 0.15,
+    "port": "", "baud": 0, "model": "auto", "stopbits": 0, "auto_connect": True, "poll": 0.15,
     "audio_in": "", "audio_out": "", "audio_autostart": True,
     "http_port": 7800,
     "remote_enabled": False, "remote_pin": "", "allow_remote_ptt": True, "max_tx_s": 180,
@@ -42,7 +42,7 @@ DEFAULTS = {
     "last_model": "",
     "auto_reconnect": True, "cat_ai": True, "rpt_auto": True, "name_max_km": 100, "freq_names": {},
     "mic_gain": 100, "remote_prep_backup": {},
-    "civ_addr": "", "ptt_line": "cat",
+    "civ_addr": "", "ptt_line": "cat", "ptt_port": "", "cat_rts": "auto", "cat_dtr": "auto", "serial_ok": {}, "cfg_ver": 0,
     "lang": "", "server_mode": False, "https_port": 7843, "admin_pw": "",
     "link_servers": [], "link_auto": "", "link_rig": False, "link_rx_out": "", "link_tx_in": "",
     "swr_limit": 3.0, "update_check": True,
@@ -63,6 +63,11 @@ class Settings(dict):
         self.load()
         if not self.get("remote_pin"):
             self["remote_pin"] = "%06d" % secrets.randbelow(1000000)
+            self.save()
+        if self.get("cfg_ver", 0) < 243:        # do 2.4.2 wartość 1 była domyślna i oznaczała „nie zmieniałem”
+            if self.get("stopbits") == 1:
+                self["stopbits"] = 0
+            self["cfg_ver"] = 243
             self.save()
 
     def load(self):
