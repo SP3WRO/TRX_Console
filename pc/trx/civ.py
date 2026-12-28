@@ -490,6 +490,16 @@ class CivEngine(EngineBase):
         finally:
             self.wr(0x07, a)
 
+    def can_mode_b(self):
+        return self.cap("swap")
+
+    def w_mode_b(self, name):
+        self.wr(0x07, 0xB0)
+        try:
+            self.w_mode(name)
+        finally:
+            self.wr(0x07, 0xB0)
+
     def w_mode(self, name, fil=None):
         data = name in DATA
         nar = name.endswith("-N") and name not in CODE and not data

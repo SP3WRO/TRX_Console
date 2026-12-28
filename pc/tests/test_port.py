@@ -192,6 +192,26 @@ if r:
     r.ptt(False); time.sleep(0.2)
     check("   PTT", a and not w.keyed)
     r.disconnect()
+class Broken:
+    def __setattr__(self, k, v):
+        raise OSError("port zniknął")
+
+    def close(self):
+        pass
+
+
+for m in ("FTDX1200", "FT-857", "IC-706MkIIG", "TS-590SG"):
+    w = World(m, rigs.PROFILES[m]["baud"], ptt=("COM2", "rts"))
+    r, st = go("%s: osobny port PTT wyjęty w trakcie pracy" % m, w, m, settings={"ptt_line": "rts", "ptt_port": "COM2"})
+    if r:
+        ev = []
+        for e in r.engines.values():
+            e.on_change = ev.append
+        r.engine.pttl.ser = r.engine.pttl.own = Broken()
+        r.ptt(True); time.sleep(0.6)
+        check("   błąd zgłoszony, radio dalej połączone, brak nadawania",
+              [x for x in ev if x.get("ptt_fail") and x.get("error")] and r.connected and not r.state["tx"], ev[-3:])
+        r.ptt(False); r.disconnect()
 go("port PTT zajęty: czytelny błąd", World("FTDX10", 38400, busy=("COM2",)), "FTDX10", settings={"ptt_line": "dtr", "ptt_port": "COM2"}, err="portu PTT COM2")
 w = World("IC-706MkIIG", 9600, rts=True, dtr=True, ptt=("COM2", "dtr"))
 r, st = go("IC-706MkIIG (bez PTT przez CAT): kabel CI-V zasilany z linii, PTT linią DTR drugiego portu", w, "IC-706MkIIG",

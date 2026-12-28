@@ -31,7 +31,7 @@ from .voicecq import VoiceCQ
 from .wsjtx import start_wsjtx
 
 log = logging.getLogger("core")
-VERSION = "2.4.3"
+VERSION = "2.4.4"
 
 LOCAL_ONLY = {"cat_test", "cat_test_stop", "ptt_test", "connect", "disconnect", "settings_set", "cat_raw", "audio_start", "audio_stop",
               "voice_delete", "voice_name", "remote_pin_new", "cluster_cmd", "cat_overrides",
@@ -379,6 +379,11 @@ class Core:
             self.want_conn = bool(self.settings.get("auto_reconnect", True)) and bool(self.settings.get("port"))
             if self.want_conn:
                 d["error"] = (d.get("error") or "") + " – łączę ponownie, gdy wróci"
+        if d.pop("ptt_fail", False):                     # nadajnik nie ruszył: PTT nie może zostać wciśnięte na ekranie
+            self.voice.stop("PTT")
+            self.audio.clear_tx()
+            self.ptt_source = d["ptt_source"] = ""
+            self.app["ptt_source"] = ""
         if d.get("connected") is False:
             self.voice.stop("rozłączono radio")
             if self.ptt_source:

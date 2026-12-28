@@ -92,6 +92,8 @@ DEFS["FT-736R"] = {
              "split_on": B(0, 0, 0, 0, 0x0E), "split_off": B(0, 0, 0, 0, 0x8E),
              "rpt_minus": B(0, 0, 0, 0, 0x09), "rpt_plus": B(0, 0, 0, 0, 0x49), "rpt_simplex": B(0, 0, 0, 0, 0x89),
              "rpt_offset": 0xF9, "tone_enc": B(0, 0, 0, 0, 0x4A), "tone_off": B(0, 0, 0, 0, 0x8A)},
+    # po włączeniu splitu („full duplex”) odbiór i nadawanie mają własne polecenia
+    "duplex": {"fa": 0x1E, "ma": 0x17, "fb": 0x2E, "mb": 0x27},
     "read": None, "meters": [], "stopbits": 2,
     "limits": ["Radio nie odsyła częstotliwości – program pokazuje ostatnio ustawioną.",
                "CW-N (0x82) zamiast CW-L. Pasmo 23 cm (moduł opcjonalny) nieobsługiwane."],

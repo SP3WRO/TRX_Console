@@ -46,7 +46,7 @@ class _SimCore:
         self.dtr = False
         self.rts = False
         self.s = {
-            "fa": 14_200_000, "fb": 7_100_000, "md": "2", "tx": 0, "ag": 100, "rg": self.p["cmd"]["rf_max"], "sq": 0,
+            "fa": 14_200_000, "fb": 7_100_000, "md": "2", "mdb": "1", "tx": 0, "ag": 100, "rg": self.p["cmd"]["rf_max"], "sq": 0,
             "mg": 50, "pc": 100, "pr": self.p["cmd"]["proc_off"], "pr1": self.p["cmd"]["proc_off"], "ks": 20,
             "nb": 0, "nr": 0, "rl": 8, "bc": 0, "bp": 0, "gt": 4, "pa": 0, "ra": 0, "st": 0, "vx": 0, "lk": 0,
             "fn": 0, "ts": 0, "ac": 0, "sh": 10, "shon": 1, "is": 0, "ison": 0, "co": 0, "rt": 0, "xt": 0,
@@ -467,9 +467,10 @@ class _SimCore:
         # --- akcje
         if c in ("SV",):
             s["fa"], s["fb"] = s["fb"], s["fa"]
+            s["md"], s["mdb"] = s["mdb"], s["md"]
             return None
-        if c == "AB":
-            s["fb"] = s["fa"]
+        if c in ("AB", "VV"):
+            s["fb"], s["mdb"] = s["fa"], s["md"]
             return None
         if c == "BA":
             s["fa"] = s["fb"]
@@ -705,7 +706,7 @@ class SimSerial(_SimCore):
                 s["ft"] = {"0": 1 - s["ft"], "1": 1 - s["ft"], "2": 0, "3": 1}.get(c[2], s["ft"])
             return None
         if c == "VV":
-            s["fb"] = s["fa"]
+            s["fb"], s["mdb"] = s["fa"], s["md"]
             return None
         if c == "VS":
             return "VS%s;" % getattr(self, "_VS", "0")

@@ -204,8 +204,9 @@
   <div class="tabpage" id="tab-wsjtx">
     <div class="row gap"><button id="ft8">FT8</button><button id="ft4">FT4</button><span id="wsjtxStatus" class="muted">WSJT-X nie wysyła statusu.</span></div>
     <div class="howto">
-      <p><b>WSJT-X → Settings → Radio:</b> Rig <code>Hamlib NET rigctl</code>, Network Server <code id="rigAddr">127.0.0.1:4532</code>, PTT Method <code>CAT</code>, Mode <code>Data/Pkt</code>, Split <code>None</code>.</p>
-      <p><b>Audio:</b> wejście i wyjście = <code>USB AUDIO CODEC</code> radia. <b>Reporting:</b> UDP Server <code>127.0.0.1</code> port <code id="udpPort">2237</code>, zaznacz <i>Accept UDP requests</i>.</p>
+      <p><b>WSJT-X → Settings → Radio:</b> Rig <code>Hamlib NET rigctl</code>, Network Server <code id="rigAddr">127.0.0.1:4532</code>, PTT Method <code>CAT</code>, Mode <code id="wjMode">Data/Pkt</code>, Split <code>Fake It</code>.</p>
+      <p id="wjNote" class="na"></p>
+      <p><b>Audio:</b> wejście i wyjście = karta dźwiękowa radia albo interfejsu, zwykle <code>USB AUDIO CODEC</code>. <b>Reporting:</b> UDP Server <code>127.0.0.1</code> port <code id="udpPort">2237</code>, zaznacz <i>Accept UDP requests</i>.</p>
       <p><b>Radio na serwerze Linux:</b> włącz przekazywanie w Ustawieniach → Serwer Linux.</p>
       <p><b>Log4OM / JTDX:</b> CAT przez Hamlib NET rigctl na ten sam adres – oba programy dzielą jedno połączenie z radiem.</p>
     </div>
@@ -297,7 +298,7 @@
           <label class="chk"><input type="checkbox" id="lkRig"> Gdy otwarty jest panel serwera, programy na tym komputerze sterują radiem na serwerze</label>
           <label>Dźwięk z radia do WSJT-X <select id="lkRx"></select></label>
           <label>Dźwięk z WSJT-X do radia <select id="lkTx"></select></label>
-          <p class="muted small">WSJT-X zostaje przy tym samym adresie 127.0.0.1 i porcie rigctld. Dźwięk wymaga dwóch różnych wirtualnych kabli, np. VB-CABLE A i B: pierwszy wybierz tu jako dźwięk do WSJT-X, a w WSJT-X jako Input; drugi w WSJT-X jako Output, a tu jako dźwięk do radia. Do samego logu kable nie są potrzebne. Serwer musi mieć wersję 2.4.2 lub nowszą.</p>
+          <p class="muted small">WSJT-X zostaje przy tym samym adresie 127.0.0.1 i porcie rigctld. Dźwięk wymaga dwóch różnych wirtualnych kabli, np. VB-CABLE A i B: pierwszy wybierz tu jako dźwięk do WSJT-X, a w WSJT-X jako Input; drugi w WSJT-X jako Output, a tu jako dźwięk do radia. Do samego logu kable nie są potrzebne. Serwer musi mieć wersję 2.4.4 lub nowszą.</p>
         </div>
       </div>
       <div class="spage" id="st-names">

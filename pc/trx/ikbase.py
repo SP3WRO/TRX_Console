@@ -245,6 +245,13 @@ class EngineBase:
         try:
             self.pttl.set(on)
         except Exception as e:
+            if self.pttl.own:                    # osobny port PTT padł (np. wyjęty kabel): połączenie z radiem zostaje
+                self.last_error = "PTT: %s" % e
+                self._tx_off = False
+                self.state["tx"] = False
+                self.on_change({"tx": False, "ptt_fail": True, "error": "Nie udało się włączyć nadawania linią %s: %s" % (self.ptt_line.upper(), e)}
+                               if on else {"tx": False, "ptt_fail": True})
+                return
             raise CatError("PTT: %s" % e)
         self._raw("TX", "%s=%d%s" % (self.ptt_line.upper(), on, " (%s)" % self.settings["ptt_port"] if self.pttl.own else ""))
         self._tx_off = False
@@ -351,7 +358,7 @@ class EngineBase:
             if key.endswith(k):
                 self._hold.pop(k, None)
         if key == "TX" and not self._tx_off:
-            self.on_change({"tx": False, "error": "Radio odmówiło włączenia nadajnika (poza pasmem nadawania albo blokada TX)"})
+            self.on_change({"tx": False, "ptt_fail": True, "error": "Radio odmówiło włączenia nadajnika (poza pasmem nadawania albo blokada TX)"})
             self.state["tx"] = False
 
     # ------------------------------------------------------------ pętla
@@ -492,13 +499,39 @@ class EngineBase:
         hz = int(hz)
         p = self.profile
         if hz < p.get("fmin", 30_000) or hz > p["fmax"]:
-            return
+            return False
         k = "freq_a" if vfo == "A" else "freq_b"
         kw = {k: hz}
         if vfo == "A":
             kw["band"] = rigs.band_of(p, hz)
         self.put_state(**kw)
-        self.q("F" + k, lambda: self.w_freq(vfo, hz))
+        return self.q("F" + k, lambda: self.w_freq(vfo, hz))
+
+    def set_b(self, hz, mode=None):
+        """VFO-B dla pracy split: tryb (kopia A=B albo chwilowe przełączenie na VFO-B) i częstotliwość."""
+        p, hz = self.profile, int(hz)
+        if hz < p.get("fmin", 30_000) or hz > p["fmax"] or mode and mode not in p["modes"]:
+            return False
+        if not mode:
+            return self.set_freq(hz, "B")
+        copy = self.cap("a_to_b") and mode == self.state.get("mode_a")
+        if not copy and not self.can_mode_b():
+            return False
+
+        def job():
+            try:
+                if copy:
+                    self.w_action("a_to_b")
+                else:
+                    self.w_mode_b(mode)
+            finally:                             # częstotliwość nadawania musi dojść także wtedy, gdy radio odrzuci kopię
+                self.w_freq("B", hz)
+            self.put_state(freq_b=hz)
+        self.put_state(freq_b=hz)
+        return self.q(None, job)
+
+    def can_mode_b(self):
+        return False
 
     def set_mode(self, name):
         if name not in self.profile["modes"]:

@@ -1,5 +1,25 @@
 # Changelog / Historia zmian
 
+## 2.4.4 – 2026-12-29
+- EN:
+  - WSJT-X: control checked with the library that WSJT-X 3 uses (Hamlib 4.7.1), in the same command order, on simulators of all 144 supported models.
+  - Fixed a 40-second wait at every mode change with recent WSJT-X versions.
+  - *Split: Rig*: VFO-B now gets the same mode as VFO-A. Before, the radio could transmit in the mode left in VFO-B. Works also on the FT-817/857/897, FT-100, FT-920 and FT-736R, which have no direct command for it.
+  - *Split: Fake It* with PTT on RTS or DTR: the frequency now always reaches the radio before transmission starts.
+  - WSJT-X and loggers can read power and SWR, start the antenna tuner, and set levels and functions. A frequency outside the radio's range is reported as an error.
+  - If the separate PTT port disappears or the radio refuses to transmit, the PTT button is released and the radio stays connected.
+  - The *WSJT-X* tab shows the settings for the connected radio.
+  - A▸B now works on the TS-2000 and is available on all Kenwood HF radios. TH-D74/D75: correct tuning in SSB and CW.
+- PL:
+  - WSJT-X: sterowanie sprawdzone z biblioteką, której używa WSJT-X 3 (Hamlib 4.7.1), w tej samej kolejności poleceń, na symulatorach wszystkich 144 modeli.
+  - Usunięte 40 sekund czekania przy każdej zmianie trybu z nowym WSJT-X.
+  - *Split: Rig*: VFO-B dostaje ten sam tryb co VFO-A. Wcześniej radio mogło nadawać w trybie, który został w VFO-B. Działa też w FT-817/857/897, FT-100, FT-920 i FT-736R, które nie mają do tego osobnego polecenia.
+  - *Split: Fake It* z PTT na RTS albo DTR: częstotliwość zawsze dochodzi do radia przed włączeniem nadawania.
+  - WSJT-X i logi mogą odczytać moc i SWR, uruchomić skrzynkę antenową oraz zmieniać poziomy i funkcje. Częstotliwość spoza zakresu radia kończy się błędem.
+  - Gdy osobny port PTT zniknie albo radio odmówi nadawania, przycisk PTT się zwalnia, a połączenie z radiem zostaje.
+  - Zakładka *WSJT-X* pokazuje ustawienia dla podłączonego radia.
+  - A▸B działa teraz w TS-2000 i jest dostępne we wszystkich Kenwoodach KF. TH-D74/D75: poprawne strojenie w SSB i CW.
+
 ## 2.4.3 – 2026-12-28
 - EN:
   - RTS and DTR lines: the program finds the combination that the radio and the cable need, and remembers it. Both lines can also be set by hand.

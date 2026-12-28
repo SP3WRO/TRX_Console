@@ -158,6 +158,7 @@ class CatEngine:
         self.model = None
         self.state = {"connected": False}
         self._queue = OrderedDict()
+        self._line_want = False
         self._qlock = threading.Lock()
         self._wake = threading.Event()
         self._io = threading.Lock()
@@ -643,7 +644,9 @@ class CatEngine:
                 if not self._queue:
                     return
                 _, item = self._queue.popitem(last=False)
-            if isinstance(item, tuple):
+            if callable(item):
+                item()
+            elif isinstance(item, tuple):
                 cmd, box, ev = item[:3]
                 try:
                     if len(item) > 3:
@@ -857,7 +860,7 @@ class CatEngine:
     def set_freq(self, hz, vfo="A"):
         hz = int(hz)
         if hz < 30_000 or hz > self.profile.get("fmax", 470_000_000):
-            return
+            return False
         k = "freq_a" if vfo == "A" else "freq_b"
         self.state[k] = hz
         self.hold(k, "band")
@@ -865,7 +868,15 @@ class CatEngine:
             self.state["band"] = rigs.band_of(self.profile, hz)
         self.on_change({k: hz, "band": self.state.get("band")})
         fd = self.profile["cmd"]["fa_digits"]
-        self.send(("F%s%0*d;" % (vfo, fd, hz)), key="F" + vfo)
+        return self.send(("F%s%0*d;" % (vfo, fd, hz)), key="F" + vfo)
+
+    def set_b(self, hz, mode=None):
+        """VFO-B dla pracy split. Poleceniem MD radio zmienia tylko VFO-A, więc tryb przenosi kopia A=B."""
+        if hz < 30_000 or hz > self.profile.get("fmax", 470_000_000):
+            return False
+        if mode and (mode != self.state.get("mode_a") or not self.action("a_to_b")):
+            return False
+        return self.set_freq(hz, "B")
 
     def set_mode(self, name):
         c = rigs.mode_code(self.profile, name)
@@ -919,19 +930,28 @@ class CatEngine:
         self.hold("tx", t=0.4)
         self.on_change({"tx": bool(on)})
         if self.pttl and self.pttl.line:
+            self._line_want = bool(on)
+            if on:                               # przez kolejkę: częstotliwość ustawiona tuż przed PTT (WSJT-X „Fake It”) musi dojść pierwsza
+                with self._qlock:
+                    self._queue.pop("TX", None)
+                    self._queue["TX"] = self._line_on
+                self._wake.set()
+                return True
             try:
-                self.pttl.set(on)
+                self.pttl.set(False)             # puszczenie bez czekania
             except Exception as e:
                 self.last_error = "PTT: %s" % e
-                if on:
-                    self.state["tx"] = False
-                    self.on_change({"tx": False, "error": "Nie udało się włączyć nadawania linią %s: %s" % (self.pttl.line.upper(), e)})
-                    return False
-            if on:
-                return True
         with self._qlock:
             self._tx_off = not on
         self.send("TX1;" if on else "TX0;", key="TX")
+
+    def _line_on(self):
+        try:
+            self.pttl.on_if(lambda: self._line_want)
+        except Exception as e:
+            self.last_error = "PTT: %s" % e
+            self.state["tx"] = False
+            self.on_change({"tx": False, "ptt_fail": True, "error": "Nie udało się włączyć nadawania linią %s: %s" % (self.pttl.line.upper(), e)})
 
     def reads_tx(self):
         return True

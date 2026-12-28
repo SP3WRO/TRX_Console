@@ -21,7 +21,7 @@ class OldSimSerial:
         self.timeout = 0.3
         self.f = 14_200_000
         self.fb = 7_100_000
-        self.mode = "USB"
+        self.mode, self.modeb = "USB", "LSB"
         self.ptt = False
         self.split = False
         self.on = True
@@ -160,6 +160,17 @@ class OldSimSerial:
             inv = {v2: k for k, v2 in self.d["mode_set"].items()}
             self.mode = inv.get(v, self.mode)
             return None
+        dup = self.d.get("duplex")
+        if dup and op in dup.values():
+            if not self.split:
+                return None                      # poza pełnym dupleksem radio pomija te polecenia
+            k = {v: n for n, v in dup.items()}[op]
+            if k[0] == "f":
+                setattr(self, "f" if k == "fa" else "fb", oldcat.from_bcd_be(b[:4]) * 10)
+            else:
+                m = {v2: n for n, v2 in self.d["mode_set"].items()}.get(b[0])
+                setattr(self, "mode" if k == "ma" else "modeb", m or self.mode)
+            return None
         for k, v in c.items():
             if isinstance(v, bytes) and v == b:
                 if k == "ptt_on":
@@ -171,7 +182,7 @@ class OldSimSerial:
                 elif k == "split_off":
                     self.split = False
                 elif k == "vfo_toggle":
-                    self.f, self.fb = self.fb, self.f
+                    self._swap()
                 elif k in ("vfo_a", "vfo_b"):
                     self._vfo(k == "vfo_b")
                 elif k in ("lock_on", "lock_off", "clar_on", "clar_off", "tuner_on", "tuner_off"):
@@ -181,7 +192,7 @@ class OldSimSerial:
                 elif k.startswith("tone_"):
                     self.tone = k[5:]
                 elif k == "a_to_b":
-                    self.fb = self.f
+                    self.fb, self.modeb = self.f, self.mode
                 elif k == "read_rx":
                     s = int(5 + 3 * abs(((time.time() * 0.3) % 2) - 1))
                     return bytes([s & 0x0F])
@@ -210,4 +221,8 @@ class OldSimSerial:
     def _vfo(self, b):
         if b != getattr(self, "_b", False):
             self._b = b
-            self.f, self.fb = self.fb, self.f
+            self._swap()
+
+    def _swap(self):
+        self.f, self.fb = self.fb, self.f
+        self.mode, self.modeb = self.modeb, self.mode

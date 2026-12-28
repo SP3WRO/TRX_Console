@@ -10,6 +10,7 @@ from . import rigs_ik
 from .ikbase import EngineBase, CatError, Rejected, NoReply, near
 from .menudefs import CTCSS, DCS
 from .rigs_ik import TONES38, TONES42, OLDK, FN_VFO
+VV = ("TS-890S", "TS-990S", "TS-480SAT", "TS-480HX", "TS-590S", "TS-590SG")       # polecenie „kopia VFO-A do VFO-B” wg instrukcji
 
 MODES = {"1": "LSB", "2": "USB", "3": "CW-U", "4": "FM", "5": "AM", "6": "RTTY-L", "7": "CW-L", "9": "RTTY-U"}
 OM = dict(MODES, A="PSK", B="PSK-R", C="DATA-L", D="DATA-U", E="DATA-FM", F="DATA-AM")
@@ -482,6 +483,21 @@ class KenwoodEngine(LineEngine):
             vfo = "B" if vfo == "A" else "A"
         self.wr("F%s%011d" % (vfo, hz))
 
+    def can_mode_b(self):
+        return not self._big and self.cap("vfo_b")
+
+    def w_mode_b(self, name):
+        """Tryb VFO-B w radiach bez kopii A=B: wybierz VFO-B, ustaw tryb i wróć (wybór VFO wyłącza split)."""
+        fn = self.model in FN_VFO
+        a, b = ("1", "0") if getattr(self, "_swapped", False) else ("0", "1")
+        self.wr(("FN" if fn else "FR") + b)
+        try:
+            self.w_mode(name)
+        finally:
+            self.wr(("FN" if fn else "FR") + a)
+            if not fn and self.state.get("split"):
+                self.wr("FT" + b)
+
     def w_mode(self, name):
         b = BASE.get(name, name)
         if self._big:
@@ -559,7 +575,14 @@ class KenwoodEngine(LineEngine):
             self.wr("FB%011d" % fa)
             self.put_state(freq_a=fb, freq_b=fa)
         elif a == "a_to_b":
-            self.wr("VV")
+            if self.model in VV:
+                self.wr("VV")
+            else:                                # reszta nie ma takiego polecenia: tryb i częstotliwość przepisuje program
+                fa = int(self.state.get("freq_a") or 0)
+                if self.state.get("mode_a"):
+                    self.w_mode_b(self.state["mode_a"])
+                self.w_freq("B", fa)
+                self.put_state(freq_b=fa)
         elif a == "atu_tune":
             self.wr("AC11" if self.model in AC2 else "AC111")
         elif a == "clar_clear":

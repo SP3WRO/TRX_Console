@@ -178,6 +178,13 @@ class PttLine:
             setattr(self.ser, self.line, bool(on))
             self.on = bool(on)
 
+    def on_if(self, wanted):
+        """Włącz, o ile w międzyczasie nie przyszło puszczenie PTT (sprawdzane pod tą samą blokadą co wyłączanie)."""
+        with self.lock:
+            if wanted():
+                setattr(self.ser, self.line, True)
+                self.on = True
+
     def close(self):
         try:
             if self.on:

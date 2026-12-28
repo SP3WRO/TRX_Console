@@ -119,6 +119,7 @@ class OldCatEngine:
         self.sleeping = False
         self._vfo_b = False
         self._tx_off = False
+        self._line_want = False
         self._full = False           # FT-990 ze starym oprogramowaniem: zawsze cały blok danych
         self._next_read = 0
         self._miss = {}
@@ -554,29 +555,78 @@ class OldCatEngine:
         return " ".join("%02X" % x for x in (r or b""))
 
     def set_freq(self, hz, vfo="A"):
-        hz = int(hz)
+        hz = int(round(hz / 10.0)) * 10          # te radia przyjmują częstotliwość z dokładnością do 10 Hz
         if hz < 30_000 or hz > self.profile.get("fmax", 470_000_000):
-            return
+            return False
+        if vfo == "B" and self.d.get("freq_b_op") is None:
+            return self.set_b(hz)
         k = "freq_a" if vfo == "A" else "freq_b"
         self.state[k] = hz
         self.hold(k, "band")
         if vfo == "A":
             self.state["band"] = rigs.band_of(self.profile, hz)
         self.on_change({k: hz, "band": self.state.get("band")})
-        enc = encode_freq(hz, self.d["freq_enc"])
-        op = self.d["freq_op"] if vfo == "A" else self.d.get("freq_b_op")
-        if op is None:
-            return
-        self._queue("F" + vfo, enc + bytes([op]))
+        self._queue("F" + vfo, self._freq_block(hz, vfo))
+        return True
+
+    def _dup(self, k, op):
+        """FT-736R w splicie: inny kod polecenia dla odbioru (a) i nadawania (b)."""
+        return self.d["duplex"][k] if "duplex" in self.d and self.state.get("split") else op
+
+    def _freq_block(self, hz, vfo="A"):
+        op = self._dup("fa", self.d["freq_op"]) if vfo == "A" else self._dup("fb", self.d.get("freq_b_op"))
+        return encode_freq(hz, self.d["freq_enc"]) + bytes([op])
+
+    def _mode_block(self, name, vfo="A"):
+        v, op = self.d["mode_set"][name], self._dup("m" + vfo.lower(), self.d["mode_op"])
+        return bytes([v, 0, 0, 0, op]) if self.d["family"] == "817" else bytes([0, 0, 0, v, op])
+
+    def set_b(self, hz, mode=None):
+        """VFO-B dla pracy split: kopia A=B, a gdy radio jej nie ma - przełączenie na VFO-B, nastawa i powrót."""
+        hz = int(round(hz / 10.0)) * 10
+        c = self.d["cmds"]
+        if hz < 30_000 or hz > self.profile.get("fmax", 470_000_000) or mode and mode not in self.d["mode_set"]:
+            return False
+        fb = self.d.get("freq_b_op") is not None
+        if "duplex" in self.d:
+            self._dup_b = (hz, mode or getattr(self, "_dup_b", (0, None))[1] or self.state.get("mode_a"))
+            blocks = self._dup_blocks() if self.state.get("split") else []      # bez splitu wyśle je dopiero jego włączenie
+        elif fb and not mode:
+            return self.set_freq(hz, "B")
+        elif fb and "a_to_b" in c and mode == self.state.get("mode_a"):
+            blocks = [c["a_to_b"], self._freq_block(hz, "B")]
+        elif "vfo_toggle" in c or "vfo_b" in c:
+            if self.state.get("tx"):             # w czasie nadawania VFO nie wolno przełączać
+                return False
+            go, back = (c["vfo_toggle"],) * 2 if "vfo_toggle" in c else (c["vfo_a"], c["vfo_b"]) if self._vfo_b else (c["vfo_b"], c["vfo_a"])
+            blocks = [go] + ([self._mode_block(mode)] if mode else []) + [self._freq_block(hz), back]
+        else:
+            return False
+        self.state["freq_b"] = hz
+        self.hold("freq_b", t=1.0)
+        self.on_change({"freq_b": hz})
+        self._job(blocks)
+        return True
+
+    def _dup_blocks(self):
+        hz, mode = self._dup_b
+        return ([self._mode_block(mode, "B")] if mode in self.d["mode_set"] else []) + [self._freq_block(hz, "B")]
+
+    def _job(self, blocks):
+        """Kilka poleceń w jednym kawałku: odczyt stanu nie może trafić na chwilowo wybrane VFO-B."""
+        def job():
+            for b in blocks:
+                self._send(b)
+                time.sleep(0.05)
+        with self._plock:
+            self._bseq = getattr(self, "_bseq", 0) + 1
+            self._pending["B%d" % self._bseq] = job
+        self._wake.set()
 
     def set_mode(self, name):
         if name not in self.d["mode_set"]:
             return False
-        v = self.d["mode_set"][name]
-        if self.d["family"] == "817":
-            block = bytes([v, 0, 0, 0, self.d["mode_op"]])
-        else:
-            block = bytes([0, 0, 0, v, self.d["mode_op"]])
+        block = self._mode_block(name)
         self.state["mode_a"] = name
         self.hold("mode_a")
         self.on_change({"mode_a": name})
@@ -607,13 +657,16 @@ class OldCatEngine:
         if "ptt_on" not in c and not line:
             return False
         if line:
-            try:
-                self.pttl.set(on)
-            except Exception as e:
-                self.last_error = "PTT: %s" % e
-                if on:
-                    self.on_change({"error": "Nie udało się włączyć nadawania linią %s: %s" % (line.upper(), e)})
-                    return False
+            self._line_want = bool(on)
+            if on:                               # przez kolejkę: najpierw częstotliwość, potem nadawanie
+                self._queue("TX", self._line_on)
+            else:
+                with self._plock:
+                    self._pending.pop("TX", None)
+                try:
+                    self.pttl.set(False)
+                except Exception as e:
+                    self.last_error = "PTT: %s" % e
         self.state["tx"] = bool(on)
         self.hold("tx", t=0.6)
         self.on_change({"tx": bool(on)})
@@ -623,6 +676,14 @@ class OldCatEngine:
         self._tx_off = not on
         self._queue("TX", c["ptt_on"] if on else c["ptt_off"])
         return True
+
+    def _line_on(self):
+        try:
+            self.pttl.on_if(lambda: self._line_want)
+        except Exception as e:
+            self.last_error = "PTT: %s" % e
+            self.state["tx"] = False
+            self.on_change({"tx": False, "ptt_fail": True, "error": "Nie udało się włączyć nadawania linią %s: %s" % (self.pttl.line.upper(), e)})
 
     def reads_tx(self):
         rd = self.d.get("read") or {}
@@ -655,6 +716,10 @@ class OldCatEngine:
             self._want_split = [on, time.monotonic() + 1.5]
             on = on != getattr(self, "_split_inv", False)
         self._queue(name, c[key + ("_on" if on else "_off")])
+        if name == "split" and "duplex" in self.d:
+            fa, ma = self.state.get("freq_a"), self.state.get("mode_a")
+            bl = ([self._freq_block(fa)] if fa else []) + ([self._mode_block(ma)] if ma in self.d["mode_set"] else [])
+            self._job(bl + (self._dup_blocks() if on and getattr(self, "_dup_b", None) else []))
         return True
 
     def select(self, name, value):

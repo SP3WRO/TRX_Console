@@ -494,5 +494,6 @@
 "Filtr NOTCH": "NOTCH filter",
 "IF SHIFT w CW (Hz)": "IF SHIFT in CW (Hz)",
 "Strona A": "Side A",
-"Strona B": "Side B"
+"Strona B": "Side B",
+"Program zewnętrzny prosi o tryb %s, którego to radio nie ma. W WSJT-X ustaw Radio → Mode: %s": "An external program asks for mode %s, which this radio does not have. In WSJT-X set Radio → Mode: %s"
 }

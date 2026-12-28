@@ -71,10 +71,10 @@ The screenshots were taken with the built-in radio simulator.
 
 | Where | How |
 |---|---|
-| **Windows** | Unpack `TRX-Console-2.4.3-Windows-exe.zip` and run `TRX Console by SP3WRO.exe`. The program is [not signed yet](CODE_SIGNING.md): if SmartScreen stops it, choose *More info → Run anyway*. |
-| **Windows, from source** | Install [Python 3.11+](https://www.python.org/downloads/) (tick *Add to PATH*), unpack `TRX-Console-2.4.3-Windows.zip` and run `pc\start.bat`. |
-| **Linux server** | Unpack `TRX-Console-2.4.3-Linux.tar.gz`, then `cd TRX-Console-2.4.3-Linux/linux && sudo ./install.sh`. |
-| **Android 8+** | Install `TRX-Remote-2.4.3.apk`, press **SEARCH** and enter the PIN shown by TRX Console. |
+| **Windows** | Unpack `TRX-Console-2.4.4-Windows-exe.zip` and run `TRX Console by SP3WRO.exe`. The program is [not signed yet](CODE_SIGNING.md): if SmartScreen stops it, choose *More info → Run anyway*. |
+| **Windows, from source** | Install [Python 3.11+](https://www.python.org/downloads/) (tick *Add to PATH*), unpack `TRX-Console-2.4.4-Windows.zip` and run `pc\start.bat`. |
+| **Linux server** | Unpack `TRX-Console-2.4.4-Linux.tar.gz`, then `cd TRX-Console-2.4.4-Linux/linux && sudo ./install.sh`. |
+| **Android 8+** | Install `TRX-Remote-2.4.4.apk`, press **SEARCH** and enter the PIN shown by TRX Console. |
 
 No radio at hand? Choose the port `SIM` and any model to try everything on a simulator.
 
@@ -154,10 +154,10 @@ Zrzuty pochodzą z wbudowanego symulatora radia.
 
 | Gdzie | Jak |
 |---|---|
-| **Windows** | Rozpakuj `TRX-Console-2.4.3-Windows-exe.zip` i uruchom `TRX Console by SP3WRO.exe`. Program [nie jest jeszcze podpisany](CODE_SIGNING.md): jeśli SmartScreen go zatrzyma, wybierz *Więcej informacji → Uruchom mimo to*. |
-| **Windows, ze źródeł** | Zainstaluj [Pythona 3.11+](https://www.python.org/downloads/) (zaznacz *Add to PATH*), rozpakuj `TRX-Console-2.4.3-Windows.zip` i uruchom `pc\start.bat`. |
-| **Serwer Linux** | Rozpakuj `TRX-Console-2.4.3-Linux.tar.gz`, potem `cd TRX-Console-2.4.3-Linux/linux && sudo ./install.sh`. |
-| **Android 8+** | Zainstaluj `TRX-Remote-2.4.3.apk`, naciśnij **SZUKAJ** i wpisz PIN z TRX Console. |
+| **Windows** | Rozpakuj `TRX-Console-2.4.4-Windows-exe.zip` i uruchom `TRX Console by SP3WRO.exe`. Program [nie jest jeszcze podpisany](CODE_SIGNING.md): jeśli SmartScreen go zatrzyma, wybierz *Więcej informacji → Uruchom mimo to*. |
+| **Windows, ze źródeł** | Zainstaluj [Pythona 3.11+](https://www.python.org/downloads/) (zaznacz *Add to PATH*), rozpakuj `TRX-Console-2.4.4-Windows.zip` i uruchom `pc\start.bat`. |
+| **Serwer Linux** | Rozpakuj `TRX-Console-2.4.4-Linux.tar.gz`, potem `cd TRX-Console-2.4.4-Linux/linux && sudo ./install.sh`. |
+| **Android 8+** | Zainstaluj `TRX-Remote-2.4.4.apk`, naciśnij **SZUKAJ** i wpisz PIN z TRX Console. |
 
 Nie masz radia pod ręką? Wybierz port `SIM` i dowolny model, a sprawdzisz wszystko na symulatorze.
 

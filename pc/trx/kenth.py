@@ -15,7 +15,7 @@ from .rigs_ik import TONES38, TONES42
 # pola rekordu FO: TH-D72 ma dwa dodatkowe (po DCS i po kodzie DCS)
 IX = {"tm": dict(freq=1, step=2, shift=3, tone=5, ct=6, dcs=7, tn=8, cn=9, dv=10, off=11, mode=12),
       "d72": dict(freq=1, step=2, shift=3, tone=5, ct=6, dcs=7, tn=9, cn=10, dv=11, off=13, mode=14),
-      "d7x": dict(freq=1, off=2, step=3, mode=5, tone=8, ct=9, dcs=10, shift=13, tn=14, cn=15, dv=16)}
+      "d7x": dict(freq=1, off=2, step=3, mode=5, fine=6, fstep=7, tone=8, ct=9, dcs=10, shift=13, tn=14, cn=15, dv=16)}
 FO = {"TM-D710", "TM-V71", "TH-D72"}
 FO7 = {"TH-D74", "TH-D75"}
 MODE_FO = {"0": "FM", "1": "FM-N", "2": "AM"}
@@ -189,8 +189,10 @@ class ThEngine(LineEngine):
             return
         # krok strojenia musi pasować do częstotliwości: 5 kHz albo 6,25 kHz (12,5)
         step = "0" if hz % 5000 == 0 else "1"
-        if self.model in FO | FO7:
-            self._push(freq=hz, **({"step": step} if self.model in FO else {}))
+        if self.model in FO7:                    # SSB/CW: strojenie dokładne co 20 Hz, FM: zwykły krok
+            self._push(freq=hz, **({"fine": 1, "fstep": 0} if self._fine() else {"fine": 0, "step": step}))
+        elif self.model in FO:
+            self._push(freq=hz, step=step)
         else:
             self.vfo_only()
             self.cmd("FQ %011d,%s" % (hz, step))
@@ -253,9 +255,20 @@ class ThEngine(LineEngine):
         if kw:
             self._push(**kw)
 
+    def _fine(self):
+        return self.model in FO7 and (self.state.get("mode_a") or "")[:3] in ("USB", "LSB", "CW-")
+
     def set_freq(self, hz, vfo="A"):
-        if vfo == "A":
-            super().set_freq(hz, vfo)
+        if vfo != "A":
+            return False
+        hz = int(hz)
+        if not self.profile.get("fmin", 0) <= hz <= self.profile["fmax"]:
+            return False
+        if self._fine():
+            hz = round(hz / 20) * 20
+        elif (self.state.get("mode_a") or "FM")[:2] in ("FM", "DV") and hz % 5000 and hz % 6250:
+            hz = min((round(hz / s) * s for s in (5000, 6250)), key=lambda x: abs(x - hz))      # poza krokiem radio odrzuca strojenie
+        return super().set_freq(hz, vfo)
 
     # ------------------------------------------------------------ pamięci
     def vfo_mode(self, mem):

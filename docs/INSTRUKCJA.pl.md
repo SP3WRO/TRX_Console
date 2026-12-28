@@ -16,7 +16,7 @@
 
 ## 1. Windows: instalacja
 
-Rozpakuj `TRX-Console-2.4.3-Windows-exe.zip` i uruchom `TRX Console by SP3WRO.exe`; Python nie jest potrzebny. Program [nie jest jeszcze podpisany](../CODE_SIGNING.md), więc SmartScreen może go za pierwszym razem zatrzymać: *Więcej informacji → Uruchom mimo to*.
+Rozpakuj `TRX-Console-2.4.4-Windows-exe.zip` i uruchom `TRX Console by SP3WRO.exe`; Python nie jest potrzebny. Program [nie jest jeszcze podpisany](../CODE_SIGNING.md), więc SmartScreen może go za pierwszym razem zatrzymać: *Więcej informacji → Uruchom mimo to*.
 
 Uruchomienie ze źródeł:
 
@@ -111,7 +111,19 @@ Program sam szuka karty *USB AUDIO CODEC* radia; inną wybierzesz w *Ustawienia 
 
 ## 7. WSJT-X, logi i DX Cluster
 
-- **WSJT-X, JTDX, Log4OM:** wybierz *Hamlib NET rigctl* i adres `127.0.0.1:4532`. Programy dzielą jedno połączenie z radiem.
+**WSJT-X i JTDX** (*Settings → Radio*). Zakładka *WSJT-X* w programie pokazuje ustawienia dla podłączonego radia.
+
+| Pole | Ustawienie |
+|---|---|
+| Rig | *Hamlib NET rigctl* |
+| Network Server | `127.0.0.1:4532` |
+| PTT Method | *CAT*, także wtedy, gdy TRX Console włącza nadawanie linią RTS albo DTR |
+| Mode | *Data/Pkt*. Gdy radio nie ma w CAT trybu danych: *USB*, a gdy tryb danych włączasz na radiu: *None* |
+| Split Operation | *Fake It*. *Rig* działa w radiach ze splitem w CAT; tryb VFO-B program ustawia taki sam jak w VFO-A |
+
+WSJT-X 3 pokazuje moc i SWR po zaznaczeniu *Read and display PWR and SWR*, jeśli radio podaje je przez CAT.
+
+- **Log4OM i inne logi:** wybierz *Hamlib NET rigctl* i ten sam adres. Programy dzielą jedno połączenie z radiem.
 - **Przyciski FT8/FT4:** w WSJT-X włącz *Reporting → UDP Server* `127.0.0.1`, port 2237, oraz *Accept UDP requests*.
 - **DX Cluster:** host i swój znak wpisz w *Ustawienia → DX Cluster*. Kliknięcie spotu stroi radio i dobiera tryb.
 - **Radio na serwerze Linux:** zobacz [WSJT-X na PC, radio na serwerze](#wsjt-x-na-pc-radio-na-serwerze).
@@ -140,8 +152,8 @@ Podłącz radio przez USB do komputera z Linuksem bez monitora, np. Raspberry Pi
 **Wymagania:** Debian 11+, Ubuntu 22.04+ albo Raspberry Pi OS (Bullseye lub nowszy), Python 3.9+, systemd, internet podczas instalacji. Instalator był sprawdzany na Ubuntu 24.04.
 
 ```
-tar xzf TRX-Console-2.4.3-Linux.tar.gz
-cd TRX-Console-2.4.3-Linux/linux
+tar xzf TRX-Console-2.4.4-Linux.tar.gz
+cd TRX-Console-2.4.4-Linux/linux
 sudo ./install.sh
 ```
 
@@ -159,7 +171,7 @@ Niebieski pasek pokazuje, który serwer obsługujesz, a *Wróć do tego komputer
 
 ### WSJT-X na PC, radio na serwerze
 
-1. Serwer i program na PC muszą mieć wersję 2.4.2 lub nowszą.
+1. Serwer i program na PC muszą mieć wersję 2.4.4 lub nowszą. Ze starszym serwerem nowy WSJT-X czeka 40 sekund przy każdej zmianie trybu.
 2. Na PC w *Ustawienia → Serwer Linux* zaznacz *Gdy otwarty jest panel serwera, programy na tym komputerze sterują radiem na serwerze*.
 3. Do dźwięku WSJT-X zainstaluj **dwa różne** wirtualne kable, np. VB-CABLE A i B. Pierwszy wybierz jako *Dźwięk z radia do WSJT-X*, a w WSJT-X jako *Input*. Drugi wybierz w WSJT-X jako *Output*, a tu jako *Dźwięk z WSJT-X do radia*. Do samego logu kable nie są potrzebne.
 4. Otwórz panel serwera. WSJT-X zostaje przy adresie `127.0.0.1:4532`; połączy się ponownie sam albo po kliknięciu *Test CAT*. Niebieski pasek pokazuje, czy programy są połączone.

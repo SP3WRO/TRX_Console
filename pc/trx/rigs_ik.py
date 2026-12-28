@@ -166,7 +166,6 @@ def _caps(m, d, proto):
         if big:
             c["notch"] = True
             c["vox"] = c["ks"] = c["mic"] = c["lock"] = c["nr_level"] = c["proc"] = True
-        c["a_to_b"] = c["a_to_b"] or m in ("TS-890S", "TS-480SAT", "TS-480HX", "TS-590S", "TS-590SG", "TS-2000")
         c["qmb"] = m in ("TS-890S", "TS-990S", "TS-590S", "TS-590SG", "TS-480SAT", "TS-480HX", "TS-2000")
         c["band_updown"] = m in ("TS-890S", "TS-990S", "TS-590S", "TS-590SG", "TS-480SAT", "TS-480HX", "TS-2000")
         c["atu"] = c["atu"] or m in ("TS-870S", "TS-990S")
@@ -186,7 +185,8 @@ def _caps(m, d, proto):
             c["power_onoff"] = False
         if m == "TS-790":
             c["rpt"] = c["tone"] = True
-        c["swap"] = True                         # zamiana częstotliwości i trybu wykonywana przez program
+        c["swap"] = True                         # zamiana częstotliwości wykonywana przez program
+        c["a_to_b"] = c["vfo_b"]                 # polecenie VV albo kopia wykonana przez program (kenwood.VV)
         old = m in ("TS-440S", "TS-140S", "TS-680S", "TS-940S", "TS-930S", "TRC-80", "R-5000", "TS-711", "TS-811", "TS-790")
         c["mem_read"] = c["mem_write"] = not old and bool(channels(m, d, proto))
         c["mem_names"] = m in ("TS-480SAT", "TS-480HX", "TS-590S", "TS-590SG", "TS-2000", "TS-890S")

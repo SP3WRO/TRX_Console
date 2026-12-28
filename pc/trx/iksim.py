@@ -404,6 +404,14 @@ def ken_format_ok(model, c):
 
 class KenSim(_Port):
     """Kenwood HF."""
+    @property
+    def mode(self):                              # każde VFO ma własny tryb
+        return self.md["1" if self.rx == "1" else "0"]
+
+    @mode.setter
+    def mode(self, v):
+        self.md["1" if self.rx == "1" else "0"] = v
+
     def __init__(self, model):
         super().__init__()
         self.m = model if model in DATA and DATA[model]["mfg"] == "Kenwood" else "TS-590SG"
@@ -420,7 +428,7 @@ class KenSim(_Port):
         self.big = self.m in ("TS-890S", "TS-990S")
         self.long = self.m in ("TS-2000", "TS-480SAT", "TS-480HX", "TS-590S", "TS-590SG")
         self.f = {"A": f, "B": f + 50_000}
-        self.mode, self.data = "2", "0"
+        self.md, self.data = {"0": "2", "1": "1"}, "0"
         self.rx, self.txv, self.tx, self.sp = "0", "0", 0, "0"
         self.rit, self.xit, self.off, self.ch = "0", "0", 0, 0
         self.v = {}
@@ -690,6 +698,7 @@ class KenSim(_Port):
         if p in ("VV", "SV", "QI", "UP", "DN", "BU", "BD", "AI", "QR", "KY"):
             if p == "VV":
                 self.f["B"] = self.f["A"]
+                self.md["1"] = self.md["0"]
             return None
         if self.m == "TS-990S" and c in ("PA", "BP", "CN"):
             return c + "0" + self.v[c + "0"]
@@ -779,7 +788,10 @@ class ThSim(_Port):
             if len(f) != len(self.v) or [len(x) for x in f] != [len(x) for x in self.v]:
                 return False
             fr = int(f[1])
-            if not (118e6 <= fr <= 1300e6) or f[2 if self.fo or rec == "BUF" else 3] == "0" and fr % 5000:
+            fine = self.f7 and f[6] == "1"
+            if fine and f[5] not in ("3", "4", "5", "9") or fine and fr % (20, 100, 500, 1000)[int(f[7])]:
+                return None                      # strojenie dokładne TH-D74/D75 działa tylko w SSB i CW
+            if not (118e6 <= fr <= 1300e6) or not fine and f[2 if self.fo or rec == "BUF" else 3] == "0" and fr % 5000:
                 return None
             self.v = f
             return c

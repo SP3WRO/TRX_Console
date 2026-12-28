@@ -110,6 +110,13 @@ function buildProfile() {
   $("#txPanel").classList.toggle("na", !!P && caps.ptt === false && !capOn("atu"));
   const vt = $('[data-tab=voice]'), noTx = !!P && caps.ptt === false;     // bez PTT z CAT nie ma czym nadać CQ
   vt.classList.toggle("na", noTx); if (noTx && vt.classList.contains("on")) $('[data-tab=cluster]').click();
+  // ustawienia WSJT-X dopasowane do radia
+  const wjData = !P || P.modes.includes("DATA-U"), wj = [];
+  $("#wjMode").textContent = wjData ? "Data/Pkt" : P.modes.includes("USB") ? "USB" : "None";
+  if (P && caps.ptt === false && P.max_power > 0) wj.push(EN ? "This radio does not transmit over CAT. Set PTT to RTS or DTR in Settings → Radio here and keep PTT Method: CAT in WSJT-X." : "To radio nie nadaje przez CAT. Tutaj w Ustawieniach → Radio wybierz PTT linią RTS albo DTR, a w WSJT-X zostaw PTT Method: CAT.");
+  if (!wjData) wj.push(EN ? "This radio has no data mode over CAT. If you turn one on at the radio, choose Mode: None." : "Przez CAT to radio nie ma trybu danych. Jeśli włączasz go na radiu, ustaw Mode: None.");
+  if (P && caps.meter_tx && (caps.meters || []).includes("SWR")) wj.push(EN ? "WSJT-X 3 can show power and SWR: tick Read and display PWR and SWR." : "WSJT-X 3 może pokazywać moc i SWR: zaznacz Read and display PWR and SWR.");
+  $("#wjNote").textContent = wj.join(" "); $("#wjNote").classList.toggle("na", !wj.length);
   $("#pttNone").classList.toggle("na", !(P && caps.ptt === false && P.max_power > 0));
   const ctOpts = isIK() ? ["OFF", "TSQL", "TONE"].concat(caps.dcs_ok ? ["DTCS"] : []) : {"FT-991A": ["OFF", "TSQ", "ENC", "DCS", "DCS ENC"]}[P && P.model] || (P && P.dcs ? ["OFF", "TSQ", "ENC", "DCS"] : ["OFF", "TSQ", "ENC"]);
   $("#fmCt").innerHTML = ctOpts.map((o, i) => `<option value="${i}">${o}</option>`).join("");
@@ -120,7 +127,7 @@ function buildProfile() {
   const chip = $("#chipModel");
   if (P) {
     const st = P.protocol === "old" ? "old" : P.status;
-    const lab = {old: (EN ? "old CAT" : "stary CAT"), "instrukcja": (EN ? "per manual" : "wg instrukcji"), "przybliżony": "przybliżony", "sprzęt": (EN ? "verified" : "sprawdzony")}[st] || st;
+    const lab = {old: (EN ? "old CAT" : "stary CAT"), "instrukcja": (EN ? "per manual" : "wg instrukcji"), "przybliżony": (EN ? "approximate" : "przybliżony"), "sprzęt": (EN ? "verified" : "sprawdzony")}[st] || st;
     chip.innerHTML = `${esc(P.name)}<span class="badge ${st === "sprzęt" ? "hw" : st}">${lab}</span>${(P.limits || []).length ? " ⓘ" : ""}`;
   } else chip.textContent = "—";
   $("#termIn").placeholder = P && P.protocol === "civ" ? (EN ? "hex bytes without FE FE and FD, e.g. 03 or 14 0A" : "bajty hex bez FE FE i FD, np. 03 albo 14 0A") : P && P.protocol === "kenth" ? "np. ID   FO 0   BC" :
