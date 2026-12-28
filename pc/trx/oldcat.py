@@ -119,7 +119,7 @@ class OldCatEngine:
         self.sleeping = False
         self._vfo_b = False
         self._tx_off = False
-        self._line_want = False
+        self._line_want = self._sending = False
         self._full = False           # FT-990 ze starym oprogramowaniem: zawsze cały blok danych
         self._next_read = 0
         self._miss = {}
@@ -369,6 +369,7 @@ class OldCatEngine:
     def _drain(self):
         while True:
             with self._plock:
+                self._sending = bool(self._pending)
                 if not self._pending:
                     return
                 key = next(iter(self._pending))
@@ -656,10 +657,19 @@ class OldCatEngine:
         line = self.pttl and self.pttl.line
         if "ptt_on" not in c and not line:
             return False
+        self.state["tx"] = bool(on)
+        self.hold("tx", t=0.6)
+        self.on_change({"tx": bool(on)})
         if line:
             self._line_want = bool(on)
             if on:                               # przez kolejkę: najpierw częstotliwość, potem nadawanie
-                self._queue("TX", self._line_on)
+                with self._plock:
+                    self._pending.pop("TX", None)
+                    now = not self._pending and not self._sending
+                if now:                          # nic nie czeka: od razu (odczyt stanu FT-747GX trwa prawie sekundę)
+                    self._line_on()
+                else:
+                    self._queue("TX", self._line_on)
             else:
                 with self._plock:
                     self._pending.pop("TX", None)
@@ -667,10 +677,6 @@ class OldCatEngine:
                     self.pttl.set(False)
                 except Exception as e:
                     self.last_error = "PTT: %s" % e
-        self.state["tx"] = bool(on)
-        self.hold("tx", t=0.6)
-        self.on_change({"tx": bool(on)})
-        if line:
             self._tx_off = False
             return True
         self._tx_off = not on

@@ -158,7 +158,7 @@ class CatEngine:
         self.model = None
         self.state = {"connected": False}
         self._queue = OrderedDict()
-        self._line_want = False
+        self._line_want = self._sending = False
         self._qlock = threading.Lock()
         self._wake = threading.Event()
         self._io = threading.Lock()
@@ -641,6 +641,7 @@ class CatEngine:
     def _drain(self):
         while True:
             with self._qlock:
+                self._sending = bool(self._queue)
                 if not self._queue:
                     return
                 _, item = self._queue.popitem(last=False)
@@ -934,7 +935,11 @@ class CatEngine:
             if on:                               # przez kolejkę: częstotliwość ustawiona tuż przed PTT (WSJT-X „Fake It”) musi dojść pierwsza
                 with self._qlock:
                     self._queue.pop("TX", None)
-                    self._queue["TX"] = self._line_on
+                    now = not self._queue and not self._sending
+                    if not now:
+                        self._queue["TX"] = self._line_on
+                if now:                          # nic nie czeka na wysłanie: nadawanie od razu, bez czekania na odczyt stanu
+                    self._line_on()
                 self._wake.set()
                 return True
             try:
