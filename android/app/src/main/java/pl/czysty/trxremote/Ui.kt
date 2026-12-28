@@ -199,6 +199,28 @@ fun ConnectScreen(a: MainActivity, link: Link, onConnected: () -> Unit) {
     }
 }
 
+/** Nowsze wydanie na GitHubie (sprawdza je TRX Console, telefon porównuje ze swoją wersją). */
+fun newerVersion(latest: String?, own: String): Boolean {
+    fun p(v: String): List<Int>? { return v.trim().removePrefix("v").split(".").map { it.toIntOrNull() ?: return null }.let { l -> List(3) { l.getOrElse(it) { 0 } } } }
+    val x = p(latest ?: return false) ?: return false
+    val y = p(own) ?: return false
+    for (i in 0..2) if (x[i] != y[i]) return x[i] > y[i]
+    return false
+}
+
+@Composable
+fun SwrBanner(c: RemoteClient, swr: Double) {
+    if (swr <= 0) return
+    Row(Modifier.fillMaxWidth().background(Color(0xFF7A0C0C)).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(tr("WYSOKIE SWR ", "HIGH SWR ") + "%.1f".format(java.util.Locale.US, swr), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text(tr("Nadawanie zablokowane. Sprawdź antenę, kabel i pasmo.", "Transmitting is blocked. Check the antenna, cable and band."), color = Color.White, fontSize = 12.sp)
+        }
+        Spacer(Modifier.width(8.dp))
+        RigButton(tr("ODBLOKUJ", "UNBLOCK")) { c.cmd("swr_reset") }
+    }
+}
+
 // ================================================================ panel radia
 @Composable
 fun RadioScreen(a: MainActivity, onLeave: () -> Unit) {
@@ -247,6 +269,10 @@ fun RadioScreen(a: MainActivity, onLeave: () -> Unit) {
             RigButton("✕") { onLeave() }
         }
 
+        SwrBanner(c, (st["swr_trip"] as? Number)?.toDouble() ?: 0.0)
+        val held by a.held.collectAsState()
+        if (held && audio) Text(tr("Odsłuch wyciszony na czas rozmowy lub innego dźwięku. Dotknij, aby wrócić.", "Listening is muted during a call or another sound. Tap to resume."),
+            color = C.white, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().background(Color(0xFF0B2D55)).clickable { a.takeFocus() }.padding(horizontal = 12.dp, vertical = 7.dp))
         if (link == Link.CONNECTED && (!radioOk || st["power_on"] == false)) OfflineBanner(a, st, radioOk)
 
         // ---- wyświetlacz przypięty, reszta przewijana
@@ -412,7 +438,7 @@ fun Controls(a: MainActivity, st: Map<String, Any?>, p: Profile, modifier: Modif
             Triple("nr_level", "DNR", p.level("nr_level", 1f, 15f)), Triple("width", "WIDTH", p.level("width", 0f, 23f)),
             Triple("shift", "SHIFT", -p.capInt("shift_max", 1200).toFloat() to p.capInt("shift_max", 1200).toFloat()),
         ).filter { p.cap(it.first) && !p.offline }
-        item { ListenPanel(a) }
+        item { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { ListenPanel(a) } }
         if (levels.isNotEmpty()) item {
             Panel {
                 Label(tr("POZIOMY", "LEVELS"))
@@ -904,9 +930,33 @@ fun CycleButton(label: String, value: String?, options: List<String>, modifier: 
 
 /** Głośność odsłuchu w telefonie, z podbiciem ponad 100%. Działa także bez połączonego radia. */
 @Composable
+fun UpdateNote(st: Map<String, Any?>) {
+    val u = st["update"] as? org.json.JSONObject ?: return
+    val v = u.optString("latest")
+    if (!newerVersion(v, BuildConfig.VERSION_NAME)) return
+    val ctx = LocalContext.current
+    Text(tr("Jest nowa wersja TRX Remote: $v. Dotknij, aby otworzyć stronę.", "A new version of TRX Remote is available: $v. Tap to open the page."), color = C.cyan2, fontSize = 12.sp,
+        modifier = Modifier.fillMaxWidth().clickable {
+            try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/SP3WRO/TRX_Console/releases/latest"))) } catch (_: Exception) {}
+        }.padding(8.dp))
+}
+
+@Composable
 fun ListenPanel(a: MainActivity) {
     val on by a.audioOn.collectAsState()
     val v by a.rxVolume.collectAsState()
+    val st by a.client.state.collectAsState()
+    UpdateNote(st)
+    if (st.containsKey("rec")) Panel {
+        val rec = st["rec"] == true
+        val s = (st["rec_s"] as? Number)?.toInt() ?: 0
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RigToggle("REC", rec) { a.client.cmd("rec", "on" to !rec) }
+            Spacer(Modifier.width(10.dp))
+            Text(if (rec) tr("Nagrywa TRX Console  ", "TRX Console is recording  ") + "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60)
+                else tr("Nagranie odbioru zapisze się na PC lub serwerze.", "The recording is saved on the PC or server."), color = C.grey, fontSize = 12.sp)
+        }
+    }
     if (!on) return
     Panel {
         Label(tr("ODSŁUCH W TELEFONIE", "PHONE LISTENING VOLUME"))

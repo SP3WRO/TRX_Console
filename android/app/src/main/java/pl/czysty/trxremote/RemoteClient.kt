@@ -59,11 +59,12 @@ enum class Link { DISCONNECTED, CONNECTING, CONNECTED, AUTH_FAILED }
 /**
  * Połączenie WebSocket z TRX Console na PC.
  * Tekst = JSON (stan, polecenia), binarnie: 0x01 PCM16 12 kHz (audio RX), 0x02 linia FFT (waterfall), 0x03 widmo RF,
- * od telefonu 0x10 PCM16 12 kHz (mikrofon przy PTT).
+ * 0x04 audio RX w Opus; od telefonu mikrofon przy PTT: 0x10 PCM16 12 kHz albo 0x11 Opus.
  */
 class RemoteClient(
     private val onPcm: (ByteArray, Int, Int) -> Unit,
     private val onFft: (ByteArray) -> Unit,
+    private val onOpus: (ShortArray) -> Unit = {},
     private val onRf: (Double, Double, ByteArray) -> Unit = { _, _, _ -> },
 ) {
     private val http = OkHttpClient.Builder()
@@ -83,6 +84,9 @@ class RemoteClient(
     val memories = MutableStateFlow<List<MemCh>>(emptyList())
     val toolBusy = MutableStateFlow<String?>(null)
     private var rid = 0
+    private var rx = OpusRx()
+    @Volatile private var micOpus = false
+    private val tx = OpusTx { b, n -> sendBin(0x11, b, n) }
     private val toolCallbacks = HashMap<Int, (Any?, String?) -> Unit>()
 
     /** Operacja narzędzi radia (odpowiedź przychodzi asynchronicznie). */
@@ -140,10 +144,11 @@ class RemoteClient(
         val req = Request.Builder().url("ws://$host:$port/ws").build()
         ws = http.newWebSocket(req, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
+                rx = OpusRx(); micOpus = false
                 val hello = JSONObject()
                     .put("t", "hello").put("pin", pin).put("kind", "android").put("lang", Lang.code)
                     .put("name", android.os.Build.MODEL ?: "Android")
-                    .put("audio", wantAudio).put("fft", true)
+                    .put("audio", wantAudio).put("fft", true).put("codecs", JSONArray().put("opus"))
                 webSocket.send(hello.toString())
             }
 
@@ -156,6 +161,7 @@ class RemoteClient(
                 val arr = bytes.toByteArray()
                 when (arr[0].toInt()) {
                     1 -> onPcm(arr, 1, arr.size - 1)
+                    4 -> rx.decode(arr, 1, arr.size - 1)?.let(onOpus)
                     2 -> onFft(arr.copyOfRange(1, arr.size))
                     3 -> if (arr.size > 30) {        // widmo RF z radia (Icom): od, do [Hz], punkty 0-255
                         val bb = java.nio.ByteBuffer.wrap(arr).order(java.nio.ByteOrder.LITTLE_ENDIAN)
@@ -213,6 +219,7 @@ class RemoteClient(
                 link.value = Link.CONNECTED
                 message.value = null
                 myId = m.optString("id")
+                micOpus = m.optJSONArray("codecs")?.let { a -> (0 until a.length()).any { a.optString(it) == "opus" } } ?: false
                 state.value = toMap(m.optJSONObject("state"))
                 profile.value = parseProfile(m.optJSONObject("profile")) ?: OFFLINE_PROFILE
                 spots.value = parseSpots(m.optJSONArray("spots"))
@@ -295,12 +302,18 @@ class RemoteClient(
 
     fun sendMic(pcm16: ByteArray, len: Int) {
         // słabe Wi-Fi: zaległy dźwięk nie może opóźniać polecenia „puść PTT” (12 kB = pół sekundy mowy)
-        if ((ws?.queueSize() ?: 0L) > 12_000L) return
+        if ((ws?.queueSize() ?: 0L) > if (micOpus) 1_500L else 12_000L) return
+        if (micOpus) tx.feed(pcm16, len) else sendBin(0x10, pcm16, len)
+    }
+
+    private fun sendBin(type: Int, b: ByteArray, len: Int) {
         val pkt = ByteArray(len + 1)
-        pkt[0] = 0x10
-        System.arraycopy(pcm16, 0, pkt, 1, len)
+        pkt[0] = type.toByte()
+        System.arraycopy(b, 0, pkt, 1, len)
         ws?.send(pkt.toByteString())
     }
+
+    fun micReset() = tx.reset()
 
     // pomocnicze odczyty stanu
     fun long(k: String): Long = (state.value[k] as? Number)?.toLong() ?: 0L

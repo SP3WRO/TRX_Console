@@ -9,6 +9,7 @@ import json
 import logging
 import mimetypes
 import os
+import socket
 import struct
 import urllib.parse
 
@@ -53,6 +54,8 @@ class WSClient:
         self.want_fft = True
         self.closed = False
         self.kind = "pc" if self.local else "remote"
+        self.opus = False           # klient umie odbierać Opus
+        self.opus_dec = None
 
     def _frame(self, opcode, data):
         n = len(data)
@@ -193,6 +196,18 @@ class HttpServer:
                     return self._reply(writer, 403, b"login")
                 await self._ws(reader, writer, headers, ip, admin, q.get("lang", ["pl"])[0])
                 return
+            if headers.get("upgrade", "").lower() == "trx-rigctl" and url.path == "/rigctl":
+                if not self.tls or not self.core.sessions.valid(webauth.cookie_token(headers)):
+                    return self._reply(writer, 403, b"login")
+                sock = writer.get_extra_info("socket")
+                try:                    # zerwana sieć ma zamknąć połączenie w kilka sekund, a nie po minutach
+                    sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+                    for opt, v in (("TCP_KEEPIDLE", 2), ("TCP_KEEPINTVL", 1), ("TCP_KEEPCNT", 3)):
+                        sock.setsockopt(socket.IPPROTO_TCP, getattr(socket, opt), v)
+                except (OSError, AttributeError):
+                    pass
+                writer.write(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: trx-rigctl\r\nConnection: Upgrade\r\n\r\n")
+                return await self.core.rignet._client(reader, writer)
             body = b""
             if method == "POST":
                 n = int(headers.get("content-length", "0"))
@@ -269,6 +284,9 @@ class HttpServer:
             if err:
                 return self._reply(writer, 403, err.encode("utf8"))
             code, ctype, data = self.core.http_api(method, path, q, body, local)
+            if ctype.startswith("attachment:"):
+                return self._reply(writer, code, data, "application/octet-stream",
+                                   'Content-Disposition: attachment; filename="%s"\r\n' % ctype[11:])
             if code == 400:
                 data = i18n.tr(data.decode("utf8", "replace"), q.get("lang", ["pl"])[0]).encode("utf8")
             return self._reply(writer, code, data, ctype)

@@ -173,6 +173,10 @@ def main():
         except Exception:
             use_window = False
     if use_window:
+        try:                    # „Pobierz” nagranie i kopia ustawień; domyślnie okno blokuje pobieranie
+            webview.settings["ALLOW_DOWNLOADS"] = True
+        except (AttributeError, KeyError):
+            pass
         win = webview.create_window(NAME, url, width=1440, height=900, min_size=(1100, 720),
                                     background_color="#0d1117")
         webview.start(private_mode=False, storage_path=os.path.join(data_dir(), "webview"))

@@ -57,8 +57,11 @@ done
 
 
 class RigctldServer:
-    def __init__(self, core, host="127.0.0.1", port=4532):
+    def __init__(self, core, host="127.0.0.1", port=4532, src="rigctld"):
         self.core = core
+        self.src = src              # „rigctld” – programy na tym komputerze, „rignet” – z programu na PC przez sieć
+        self.owner = None           # połączenie, które włączyło nadawanie
+        self.conns = set()
         self.host, self.port = host, port
         self.server = None
         self.clients = 0
@@ -73,10 +76,22 @@ class RigctldServer:
             await self.server.wait_closed()
             self.server = None
 
+    def _count(self):
+        self.core.notify({"rigctld_clients" if self.src == "rigctld" else "rignet_clients": self.clients})
+
+    def kick(self):
+        """Zmiana radia (lokalne <-> na serwerze): programy muszą połączyć się od nowa, żeby nie sterować nie tym radiem."""
+        for w in list(self.conns):
+            w.close()
+
     async def _client(self, reader, writer):
+        self.conns.add(writer)
         self.clients += 1
-        self.core.notify({"rigctld_clients": self.clients})
+        self._count()
         try:
+            if self.src == "rigctld" and self.core.link.rig_active():
+                await self.core.link.rigctl(reader, writer)
+                return
             while True:
                 line = await reader.readline()
                 if not line:
@@ -86,9 +101,9 @@ class RigctldServer:
                     if not part:
                         continue
                     if part.split()[0] in ("w", "\\send_cmd"):      # czeka na odpowiedź radia - poza pętlą programu
-                        resp = await asyncio.get_running_loop().run_in_executor(None, self.handle, part)
+                        resp = await asyncio.get_running_loop().run_in_executor(None, self.handle, part, writer)
                     else:
-                        resp = self.handle(part)
+                        resp = self.handle(part, writer)
                     if resp is None:          # q
                         return
                     writer.write(resp.encode("ascii"))
@@ -97,15 +112,18 @@ class RigctldServer:
             pass
         finally:
             self.clients -= 1
-            self.core.notify({"rigctld_clients": self.clients})
-            if self.core.ptt_source == "rigctld":
-                self.core.set_ptt(False, "rigctld")
+            self.conns.discard(writer)
+            self._count()
+            if self.owner is writer:            # rozłączenie innego programu (np. logu) nie przerywa nadawania WSJT-X
+                self.owner = None
+                if self.core.ptt_source == self.src:
+                    self.core.set_ptt(False, self.src)
             try:
                 writer.close()
             except Exception:
                 pass
 
-    def handle(self, line):
+    def handle(self, line, conn=None):
         ext = line.startswith("+")
         if ext:
             line = line[1:]
@@ -149,7 +167,9 @@ class RigctldServer:
             return "%d\n" % (1 if st.get("tx") else 0)
         if cmd in ("T", "\\set_ptt") and args:
             on = args[-1] not in ("0",)
-            r = self.core.set_ptt(on, "rigctld")
+            r = self.core.set_ptt(on, self.src)
+            if r is None:
+                self.owner = conn if on else None
             return ok if r is None else "RPRT -1\n"
         if cmd in ("v", "\\get_vfo"):
             return "VFOA\n"

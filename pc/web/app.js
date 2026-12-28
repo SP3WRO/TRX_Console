@@ -28,6 +28,7 @@ function connectWS() {
         if (m.audio_devices) audioDevices = m.audio_devices;
         if (m.models) MODELS = m.models;
         buildProfile(); renderAll(); renderSpots(); renderVoice(); fillSettings(); linkAuto();
+        if (isServer && (m.codecs || []).includes("opus")) opusSetup();
         break;
       case "state": Object.assign(S, m.s); renderPartial(m.s); break;
       case "profile": P = m.profile; buildProfile(); renderAll(); break;
@@ -155,6 +156,10 @@ function renderFirewall(f) {
 }
 function renderPartial(d) {
   if ("firewall" in d) { renderFirewall(d.firewall); if (d.firewall && d.firewall.supported && !d.firewall.ok && SET.remote_enabled) toast((EN ? "Windows Firewall blocks the phone – Settings → Remote access → Allow in Windows Firewall" : "Zapora Windows blokuje telefon – Ustawienia → Zdalny dostęp → Zezwól w Zaporze Windows")); }
+  if ("swr_trip" in d) { $("#swrTrip").classList.toggle("na", !S.swr_trip); $("#swrTripV").textContent = S.swr_trip ? S.swr_trip.toFixed(1) : ""; }
+  if ("rec" in d || "rec_s" in d) recButton();
+  if ("rec" in d && !$("#settings").classList.contains("hidden")) recLoad();
+  if ("update" in d) renderUpdate();
   if ("name_a" in d) drawName("#nameA", S.name_a);
   if ("name_b" in d) drawName("#nameB", S.name_b);
   if ("pwr_max" in d && S.pwr_max) {
@@ -169,7 +174,7 @@ function renderPartial(d) {
   if ("connected" in d || "port" in d || "error" in d || "waiting" in d) {
     if (S.connected) setConnChip(true, (S.port || "").split("/").pop() + (S.baud ? " · " + S.baud : ""));
     else setConnChip(false, S.waiting ? (EN ? "Waiting for the radio…" : "Czekam na radio…") : S.error || (EN ? "Disconnected" : "Rozłączone"));
-    if (d.error) toast(d.error);
+    if (d.error && !S.swr_trip) toast(d.error);
   }
   if ("freq_a" in d || "tx" in d || "split" in d) drawFreq("A", S.freq_a);
   if ("freq_b" in d || "tx" in d || "split" in d) drawFreq("B", S.freq_b);
@@ -547,6 +552,7 @@ function onBinary(u8) {
   if (u8[0] === 2) { if (!S.rf_scope) drawFFT(u8.subarray(1)); }
   else if (u8[0] === 3) { if (S.rf_scope) drawRF(u8); }
   else if (u8[0] === 1 && monitorOn) playPcm(u8.subarray(1));
+  else if (u8[0] === 4 && monitorOn) playOpus(u8.subarray(1));
 }
 /* widmo RF wysyłane przez radio (Icom 27 00): od, do [Hz], punkty 0-255 */
 let rfLo = 0, rfHi = 0;
@@ -622,10 +628,36 @@ function playPcm(b) {
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   const buf = actx.createBuffer(1, n, 12000), ch = buf.getChannelData(0);
   for (let i = 0; i < n; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
+  playBuf(buf);
+}
+function playBuf(buf) {
   const src = actx.createBufferSource(); src.buffer = buf; src.connect(monGain);
   const now = actx.currentTime;
   if (playT < now + 0.03 || playT > now + 0.5) playT = now + 0.12; // bufor jitter ~120 ms
-  src.start(playT); playT += n / 12000;
+  src.start(playT); playT += buf.duration;
+}
+/* panel serwera: dźwięk w Opus, gdy przeglądarka umie go rozpakować (WebCodecs); inaczej zwykłe PCM */
+let opusDec = null, opusTs = 0;
+async function opusSetup() {
+  const cfg = {codec: "opus", sampleRate: 48000, numberOfChannels: 1};
+  try {
+    if (!window.AudioDecoder || !(await AudioDecoder.isConfigSupported(cfg)).supported) return;
+    opusDec = new AudioDecoder({
+      output: a => {
+        if (actx && !S.tx) {
+          const buf = actx.createBuffer(1, a.numberOfFrames, a.sampleRate);
+          a.copyTo(buf.getChannelData(0), {planeIndex: 0, format: "f32-planar"}); playBuf(buf);
+        }
+        a.close();
+      },
+      error: () => { opusDec = null; send({t: "sub", codecs: []}); }
+    });
+    opusDec.configure(cfg); send({t: "sub", codecs: ["opus"]});
+  } catch (e) { opusDec = null; }
+}
+function playOpus(b) {
+  if (!opusDec || opusDec.state !== "configured") return;
+  opusDec.decode(new EncodedAudioChunk({type: "key", timestamp: opusTs, data: b})); opusTs += 40000;
 }
 $("#btnMonitor").onclick = () => {
   monitorOn = !monitorOn; if (monitorOn) ensureCtx();
@@ -842,6 +874,11 @@ function fillSettings() {
   $("#sReconn").checked = SET.auto_reconnect !== false; $("#sAI").checked = SET.cat_ai !== false;
   $("#sMicGain").value = SET.mic_gain || 100; $("#sMicGainV").textContent = (SET.mic_gain || 100) + "%";
   $("#sLocator").value = SET.locator || ""; $("#sNameKm").value = SET.name_max_km ?? 100; $("#sRptAuto").checked = SET.rpt_auto !== false;
+  $("#sSwrOn").checked = SET.swr_limit !== 0; if (SET.swr_limit) $("#sSwr").value = String(SET.swr_limit); swrRow(); $("#sUpd").checked = SET.update_check !== false; renderUpdate();
+  $("#lkRig").checked = !!SET.link_rig;
+  const none = `<option value="">${EN ? "none (rig control only)" : "brak (tylko sterowanie)"}</option>`;
+  $("#lkRx").innerHTML = none + (audioDevices.outputs || []).map(d => opt(d.name, d.name, d.name === SET.link_rx_out)).join("");
+  $("#lkTx").innerHTML = none + (audioDevices.inputs || []).map(d => opt(d.name, d.name, d.name === SET.link_tx_in)).join("");
   $("#sKbd").checked = SET.keyboard_ptt !== false; $("#sKey").textContent = SET.ptt_key || "Space"; $("#sKeyMode").value = SET.ptt_key_mode || "momentary";
 }
 function collectSettings() {
@@ -850,7 +887,7 @@ function collectSettings() {
     auto_connect: $("#sAuto").checked, auto_sideband: $("#sSideband").checked,
     audio_in: $("#sIn").value, audio_out: $("#sOut").value, audio_autostart: $("#sAudioAuto").checked,
     remote_enabled: $("#sRemote").checked, http_port: +$("#sHttpPort").value || 7800, allow_remote_ptt: $("#sRemotePtt").checked,
-    max_tx_s: +$("#sMaxTx").value || 180,
+    max_tx_s: +$("#sMaxTx").value || 180, swr_limit: $("#sSwrOn").checked ? +$("#sSwr").value || 3 : 0, update_check: $("#sUpd").checked,
     rigctld_enabled: $("#sRig").checked, rigctld_port: +$("#sRigPort").value || 4532,
     wsjtx_enabled: $("#sWsjtx").checked, wsjtx_port: +$("#sWsjtxPort").value || 2237,
     cluster_enabled: $("#sClus").checked, cluster_host: $("#sClusHost").value.trim(), cluster_port: +$("#sClusPort").value || 23,
@@ -960,6 +997,51 @@ $("#btnLink").onclick = () => {
   if (l.length === 1) linkOpen(l[0].host + ":" + l[0].port, l[0].name);
   else { $("#btnSettings").click(); $("[data-st=link]").click(); }
 };
+
+const lkBridge = () => {
+  if ($("#lkRx").value && $("#lkRx").value.replace(/ \(.*$/, "") === $("#lkTx").value.replace(/ \(.*$/, "")) toast(EN ? "Choose two different virtual cables" : "Wybierz dwa różne wirtualne kable");
+  cmd("settings_set", {settings: {link_rig: $("#lkRig").checked, link_rx_out: $("#lkRx").value, link_tx_in: $("#lkTx").value}});
+};
+$("#lkRig").onchange = $("#lkRx").onchange = $("#lkTx").onchange = lkBridge;
+
+/* ================================================================ ochrona SWR, nagrania, kopia ustawień, nowa wersja */
+function swrRow() { $("#sSwrRow").classList.toggle("na", !$("#sSwrOn").checked); }
+$("#sSwrOn").onchange = swrRow;
+$("#swrReset").onclick = () => cmd("swr_reset");
+const hms = s => (s >= 3600 ? Math.floor(s / 3600) + ":" : "") + String(Math.floor(s / 60) % 60).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+function recButton() { const b = $("#btnRec"); b.classList.toggle("on", !!S.rec); b.textContent = S.rec ? "REC " + hms(S.rec_s || 0) : "REC"; }
+$("#btnRec").onclick = () => cmd("rec", {on: !S.rec});
+async function recLoad() {
+  let d; try { d = await (await fetch("/api/rec")).json(); } catch (e) { return; }
+  $("#recPath").textContent = d.folder; $("#recFolder").classList.toggle("na", isServer);
+  if (!d.items.length) { $("#recList").innerHTML = `<p class="muted small">${EN ? "No recordings yet." : "Nie ma jeszcze nagrań."}</p>`; return; }
+  $("#recList").replaceChildren(...d.items.map(x => {
+    const r = document.createElement("div"), u = "/api/rec/" + encodeURIComponent(x.file), live = S.rec && S.rec_file === x.file;
+    r.innerHTML = `<span><b>${esc(x.file.replace(/\.wav$/, "").replace(/_/g, " "))}</b> <small class="muted">${hms(x.s)} · ${(x.size / 1048576).toFixed(1)} MB${live ? (EN ? " · recording" : " · trwa") : ""}</small></span>`;
+    const g = document.createElement("a"); g.href = u; g.download = x.file; g.innerHTML = `<button>${EN ? "Save as…" : "Pobierz"}</button>`; r.append(g);
+    const k = document.createElement("button"); k.textContent = EN ? "Delete" : "Usuń"; k.disabled = live;
+    k.onclick = async () => { if (confirm((EN ? "Delete this recording?" : "Usunąć to nagranie?") + "\n" + x.file)) { await fetch(u, {method: "DELETE"}); recLoad(); } };
+    r.append(k); return r;
+  }));
+}
+$("[data-st=prog]").addEventListener("click", recLoad);
+$("#recFolder").onclick = () => cmd("rec_folder");
+$("#bkSave").onclick = () => { const a = document.createElement("a"); a.href = "/api/settings"; a.download = ""; a.click(); };
+$("#bkLoad").onclick = () => $("#bkFile").click();
+$("#bkFile").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f || !confirm(EN ? "Replace the current settings with those from the file?" : "Zastąpić obecne ustawienia tymi z pliku?")) return;
+  const r = await fetch("/api/settings?lang=" + LANG, {method: "POST", body: await f.text()});
+  if (r.ok) toast(EN ? "Settings loaded. Check the COM port and audio devices." : "Ustawienia wczytane. Sprawdź port COM i urządzenia audio.", true); else toast(await r.text());
+};
+function renderUpdate() {
+  const u = S.update, on = !!(u && u.newer);
+  $("#chipUpdate").classList.toggle("na", !on);
+  if (on) $("#chipUpdate").textContent = (EN ? "New version " : "Nowa wersja ") + u.latest;
+  $("#updInfo").innerHTML = (EN ? "This version: " : "Ta wersja: ") + esc(appVersion) + (u ? (on ? ` · <a href="${esc(u.url)}" target="_blank" rel="noopener">${EN ? "download" : "pobierz"} ${esc(u.latest)}</a>` : (EN ? " · up to date" : " · aktualna")) : "")
+    + "<br>" + (EN ? "Only the version number is read. Nothing is downloaded or installed by itself." : "Program odczytuje tylko numer wersji. Niczego sam nie pobiera ani nie instaluje.");
+}
+$("#chipUpdate").onclick = () => window.open(S.update.url, "_blank", "noopener");
 
 /* język, manifest, konto serwera */
 $("#btnLang").textContent = EN ? "PL" : "EN";

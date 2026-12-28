@@ -3,6 +3,9 @@ package pl.czysty.trxremote
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -67,6 +70,7 @@ class MainActivity : ComponentActivity() {
         wf = WaterfallBuffer()
         player = RxPlayer()
         client = RemoteClient(onPcm = { b, o, l -> player.push(b, o, l) }, onFft = { if (client.state.value["rf_scope"] != true) wf.push(it) },
+            onOpus = { player.push(it) },
             onRf = { lo, hi, pts -> if (client.state.value["rf_scope"] == true) wf.pushRf(lo, hi, pts) })
         mic = MicSender { b, n -> client.sendMic(b, n) }
         mic.onLevel = { micLevel.value = it }
@@ -96,6 +100,7 @@ class MainActivity : ComponentActivity() {
         prefs.edit().putString("host", host).putInt("port", port).putString("pin", pin).apply()
         client.connect(host.trim(), port, pin.trim(), audioOn.value)
         wanted = true
+        takeFocus()
         syncService()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
@@ -111,6 +116,55 @@ class MainActivity : ComponentActivity() {
             notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
         syncService()
     }
+
+    // ------------------------------------------------------------ rozmowa telefoniczna i inne aplikacje z dźwiękiem
+    private val audioMgr by lazy { getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    /** Dźwięk zabrała rozmowa lub inna aplikacja: odsłuch cichnie, nadajnik jest puszczony i zablokowany. */
+    val held = MutableStateFlow(false)
+    private var focusLost = false       // zabrany na stałe (np. odtwarzacz muzyki): system sam go nie odda
+    private val focusReq by lazy {
+        AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setOnAudioFocusChangeListener({ onFocus(it) }, main).build()
+    }
+
+    fun onFocus(change: Int) {
+        when (change) {
+            AudioManager.AUDIOFOCUS_GAIN -> { focusLost = false; player.ducked = false; setHeld(false) }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> player.ducked = true
+            AudioManager.AUDIOFOCUS_LOSS, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                focusLost = change == AudioManager.AUDIOFOCUS_LOSS
+                pttUp()
+                setHeld(true)
+            }
+        }
+    }
+
+    private fun setHeld(on: Boolean) {
+        held.value = on
+        player.held = on
+    }
+
+    fun takeFocus() {
+        if (!wanted || !audioOn.value) return
+        val ok = audioMgr.requestAudioFocus(focusReq) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        focusLost = !ok
+        player.ducked = false
+        setHeld(!ok)                    // odmowa = trwa rozmowa
+    }
+
+    private fun dropFocus() {
+        audioMgr.abandonAudioFocusRequest(focusReq)
+        focusLost = false
+        player.ducked = false
+        setHeld(false)
+    }
+
+    private fun inCall() = audioMgr.mode == AudioManager.MODE_IN_CALL || audioMgr.mode == AudioManager.MODE_IN_COMMUNICATION ||
+        audioMgr.mode == AudioManager.MODE_RINGTONE
+
+    override fun onResume() { super.onResume(); if (focusLost) takeFocus() }      // powrót do aplikacji oddaje jej głos
 
     private var wanted = false
     /** Głośność odsłuchu tylko w tym telefonie: radio, PC i WSJT-X zostają bez zmian. */
@@ -128,6 +182,7 @@ class MainActivity : ComponentActivity() {
 
     fun disconnect() {
         wanted = false
+        dropFocus()
         syncService()
         pttUp()
         client.disconnect()
@@ -138,6 +193,7 @@ class MainActivity : ComponentActivity() {
         audioOn.value = on
         player.enabled = on
         client.setAudio(on)
+        if (on) takeFocus() else dropFocus()
         prefs.edit().putBoolean("audio", on).apply()
         syncService()
     }
@@ -150,6 +206,8 @@ class MainActivity : ComponentActivity() {
     // ------------------------------------------------------------ PTT
     fun pttDown(latched: Boolean = false) {
         if (pttOn.value) return
+        if (inCall()) { client.message.value = tr("Trwa rozmowa telefoniczna – nadawanie zablokowane", "A phone call is in progress – transmitting is blocked"); return }
+        client.micReset()
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             micPerm.launch(Manifest.permission.RECORD_AUDIO)
             return
@@ -184,6 +242,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         pttUp()
         wanted = false
+        dropFocus()
         syncService()
         client.disconnect()
         player.stop()

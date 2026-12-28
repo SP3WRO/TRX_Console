@@ -15,6 +15,7 @@
   <div class="chip small" id="chipRig" title="rigctld (WSJT-X/Log4OM)">rigctld —</div>
   <div class="chip small" id="chipWsjtx" title="WSJT-X UDP">WSJT-X —</div>
   <div class="chip small" id="chipCluster" title="DX Cluster">Cluster —</div>
+  <button class="chip small warn na" id="chipUpdate" title="Jest nowa wersja – kliknij"></button>
   <div class="spacer"></div>
   <div class="clock"><span id="clkLocal">--:--</span><small>LOC</small><span id="clkUtc">--:--</span><small>UTC</small></div>
   <button class="radiobtn na" id="btnLink" title="Połącz się z serwerem Linux">SERWER ▸</button>
@@ -24,6 +25,7 @@
   <button class="icon power" id="btnPower" data-cap="power_onoff" title="Zasilanie radia">⏻</button>
 </header>
 <div id="toast"></div>
+<div id="swrTrip" class="na" role="alert"><b>WYSOKIE SWR <span id="swrTripV"></span></b><span>Nadawanie zablokowane. Sprawdź antenę, kabel i pasmo.</span><button id="swrReset">ODBLOKUJ</button></div>
 <div id="limits" class="modal hidden">
   <div class="mbox small">
     <div class="mhead"><b id="limTitle">Model</b><span class="spacer"></span><button class="icon" data-close="limits">✕</button></div>
@@ -129,6 +131,7 @@
       <button class="t" id="btnAudio" title="Start/stop audio z radia">AUDIO</button>
       <button class="t" id="btnMonitor" title="Odsłuch radia na PC">MONI</button>
       <input type="range" id="monVol" min="0" max="100" value="70" title="Głośność odsłuchu">
+      <button class="t" id="btnRec" title="Nagrywaj odbiór do pliku WAV">REC</button>
       <button class="t" id="btnPcMic" title="Przy PTT nadawaj mikrofonem PC przez USB">PC MIC</button>
       <span class="spacer"></span>
       <button class="t" data-tog="vox" data-cap="vox">VOX</button><button class="t" data-tog="lock" data-cap="lock">LOCK</button>
@@ -203,6 +206,7 @@
     <div class="howto">
       <p><b>WSJT-X → Settings → Radio:</b> Rig <code>Hamlib NET rigctl</code>, Network Server <code id="rigAddr">127.0.0.1:4532</code>, PTT Method <code>CAT</code>, Mode <code>Data/Pkt</code>, Split <code>None</code>.</p>
       <p><b>Audio:</b> wejście i wyjście = <code>USB AUDIO CODEC</code> radia. <b>Reporting:</b> UDP Server <code>127.0.0.1</code> port <code id="udpPort">2237</code>, zaznacz <i>Accept UDP requests</i>.</p>
+      <p><b>Radio na serwerze Linux:</b> włącz przekazywanie w Ustawieniach → Serwer Linux.</p>
       <p><b>Log4OM / JTDX:</b> CAT przez Hamlib NET rigctl na ten sam adres – oba programy dzielą jedno połączenie z radiem.</p>
     </div>
   </div>
@@ -219,7 +223,7 @@
     <div class="mbody">
       <nav class="stabs">
         <button data-st="conn" class="on">Radio</button><button data-st="audio">Audio</button><button data-st="remote">Zdalny dostęp</button>
-        <button data-st="link" id="stLink">Serwer Linux</button><button data-st="names">Przemienniki</button><button data-st="integr">WSJT-X / rigctld</button><button data-st="clus">DX Cluster</button><button data-st="kbd">Klawiatura</button><button data-st="server" class="na" id="stServer">Serwer</button>
+        <button data-st="link" id="stLink">Serwer Linux</button><button data-st="names">Przemienniki</button><button data-st="integr">WSJT-X / rigctld</button><button data-st="clus">DX Cluster</button><button data-st="kbd">Klawiatura</button><button data-st="prog">Nagrania i kopia</button><button data-st="server" class="na" id="stServer">Serwer</button>
       </nav>
       <div class="spage on" id="st-conn">
         <label>Port COM <select id="sPort"></select> <button id="sRefresh">↻</button></label>
@@ -229,6 +233,8 @@
         <label id="sCivRow" class="na">Adres CI-V (hex) <input id="sCiv" maxlength="3" size="4" placeholder="fabr." spellcheck="false"> <span class="muted small">puste = adres fabryczny modelu</span></label>
         <label id="sPttRow" class="na">PTT <select id="sPttLine"><option value="cat">poleceniem CAT</option><option value="rts">linią RTS</option><option value="dtr">linią DTR</option></select></label>
         <label>Odpytywanie <select id="sPoll"><option value="0.1">co 0,1 s</option><option value="0.15">co 0,15 s</option><option value="0.2">co 0,2 s</option><option value="0.3">co 0,3 s</option><option value="0.5">co 0,5 s</option></select></label>
+        <label class="chk"><input type="checkbox" id="sSwrOn"> Ochrona przed wysokim SWR – przerywa nadawanie i blokuje je do potwierdzenia</label>
+        <label id="sSwrRow">Przerwij nadawanie przy SWR <select id="sSwr"><option value="2">od 2,0</option><option value="2.5">od 2,5</option><option value="3" selected>od 3,0</option><option value="4">od 4,0</option><option value="5">od 5,0</option></select></label>
         <label class="chk"><input type="checkbox" id="sAuto"> Łącz automatycznie przy starcie</label>
         <label class="chk"><input type="checkbox" id="sReconn"> Łącz ponownie po utracie połączenia (do chwili kliknięcia „Rozłącz”)</label>
         <label class="chk"><input type="checkbox" id="sSideband"> Przyciski pasm ustawiają wstęgę LSB/USB w fonii (DATA i CW zostają bez zmian)</label>
@@ -276,6 +282,12 @@
         <div id="lkSaved" class="lklist"></div>
         <label>Łącz z tym serwerem po uruchomieniu programu: <select id="lkAuto"></select></label>
         <p class="muted small">Spoza domu użyj VPN do swojej sieci, np. WireGuard.</p>
+        <div class="fwbox"><b>WSJT-X i logi na tym komputerze</b>
+          <label class="chk"><input type="checkbox" id="lkRig"> Gdy otwarty jest panel serwera, programy na tym komputerze sterują radiem na serwerze</label>
+          <label>Dźwięk z radia do WSJT-X <select id="lkRx"></select></label>
+          <label>Dźwięk z WSJT-X do radia <select id="lkTx"></select></label>
+          <p class="muted small">WSJT-X zostaje przy tym samym adresie 127.0.0.1 i porcie rigctld. Dźwięk wymaga dwóch różnych wirtualnych kabli, np. VB-CABLE A i B: pierwszy wybierz tu jako dźwięk do WSJT-X, a w WSJT-X jako Input; drugi w WSJT-X jako Output, a tu jako dźwięk do radia. Do samego logu kable nie są potrzebne. Serwer musi mieć wersję 2.4.2 lub nowszą.</p>
+        </div>
       </div>
       <div class="spage" id="st-names">
         <label>Twój lokator <input id="sLocator" maxlength="8" size="9" placeholder="np. JO82ER" style="text-transform:uppercase" spellcheck="false"></label>
@@ -301,6 +313,18 @@
         <label>Klawisz <button id="sKey">Space</button></label>
         <label>Tryb <select id="sKeyMode"><option value="momentary">chwilowy (trzymaj)</option><option value="toggle">przełącznik</option></select></label>
         <p class="muted small">Klawisz nie nadaje, gdy piszesz w polu tekstowym. Utrata fokusu okna zawsze zwalnia PTT.</p>
+      </div>
+      <div class="spage" id="st-prog">
+        <h3>Nagrania odbioru</h3>
+        <p class="muted small">Przycisk REC zapisuje dźwięk z radia do plików WAV z datą UTC, częstotliwością i trybem w nazwie. Godzina zajmuje około 86 MB. Nagrywanie kończy się samo po 12 godzinach lub gdy na dysku zostaje mniej niż 300 MB.</p>
+        <div id="recList" class="lklist"></div>
+        <div class="row gap"><button id="recFolder">Otwórz folder</button><span id="recPath" class="muted small"></span></div>
+        <h3>Kopia ustawień</h3>
+        <div class="row gap"><button id="bkSave">Zapisz kopię do pliku</button><button id="bkLoad">Wczytaj kopię</button><input type="file" id="bkFile" accept=".json,application/json" class="na"></div>
+        <p class="muted small">Kopia zawiera ustawienia, pamięci M1–M6, własne nazwy częstotliwości i listę serwerów. PIN-u i hasła w niej nie ma.</p>
+        <h3>Nowa wersja</h3>
+        <label class="chk"><input type="checkbox" id="sUpd"> Raz dziennie sprawdzaj na GitHubie, czy jest nowa wersja</label>
+        <p class="muted small" id="updInfo"></p>
       </div>
       <div class="spage" id="st-server">
         <h3>Hasło administratora</h3>

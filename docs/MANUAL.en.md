@@ -16,6 +16,10 @@
 
 ## 1. Windows: installation
 
+Unpack `TRX-Console-2.4.2-Windows-exe.zip` and run `TRX Console by SP3WRO.exe`; Python is not needed. The program is [not signed yet](../CODE_SIGNING.md), so SmartScreen may stop it the first time: *More info → Run anyway*.
+
+To run it from source instead:
+
 1. Install Python 3.11 or newer from [python.org](https://www.python.org/downloads/) and tick *Add to PATH*.
 2. Unpack the archive and run `pc\start.bat`. The first start downloads the libraries `pyserial`, `numpy`, `sounddevice` and `pywebview`.
 3. Optional: `pc\build_exe.bat` creates a standalone program in `pc\dist\TRX Console by SP3WRO`.
@@ -54,6 +58,8 @@ Click the model name at the top to see its protocol, where the command set comes
 - **M1–M6:** program memories with frequency, mode, name, shift and tone. *STORE* and then a button saves.
 - **Station name:** in memory mode the name of the radio channel, in VFO mode the nearest repeater from the list. Set your locator in *Settings → Repeaters*. Click the name to enter your own.
 - **PTT:** button, space bar or *PTT HOLD*. Losing window focus releases PTT, and *Settings → Remote access* sets the transmit time limit.
+- **High SWR:** when the radio reports SWR 3 or more for over half a second, the program stops transmitting and blocks it until you click *UNBLOCK* here or on the phone. Change the limit or turn the protection off in *Settings → Radio*. It needs a radio that reports SWR over CAT, the reading is approximate, and the program may be unable to stop a transmission started with the hand microphone. ATU tuning is not interrupted.
+- **REC:** records reception to WAV (about 86 MB per hour). The files, settings backup and the new version check are in *Settings → Recordings and backup*.
 
 ## 4. The RADIO window
 
@@ -99,6 +105,7 @@ To transmit audio from the PC or phone, the radio must take its modulation from 
 - **WSJT-X, JTDX, Log4OM:** choose *Hamlib NET rigctl* with the address `127.0.0.1:4532`. All programs share one connection to the radio.
 - **FT8/FT4 buttons:** in WSJT-X enable *Reporting → UDP Server* `127.0.0.1`, port 2237, and *Accept UDP requests*.
 - **DX Cluster:** enter the host and your callsign in *Settings → DX Cluster*. Clicking a spot tunes the radio and picks the mode.
+- **Radio on a Linux server:** see [WSJT-X on the PC, radio on the server](#wsjt-x-on-the-pc-radio-on-the-server).
 
 ## 8. Phone: TRX Remote
 
@@ -111,7 +118,9 @@ To transmit audio from the PC or phone, the radio must take its modulation from 
 1. On the PC: *Settings → Remote access* → enable, note the **PIN**, click *Allow in Windows Firewall*.
 2. On the phone: install the APK (Android asks for permission to install from this source), press **SEARCH**, enter the PIN, press **CONNECT**.
 
-The display with the frequency and waterfall stays at the top while the controls scroll below. Tune by dragging the frequency, with the arrow buttons, by typing, or by tapping the RF spectrum. **VOL** under *Phone listening volume* sets how loud you hear the radio on this phone, up to 600% with a limiter for strong signals; it changes nothing in the radio or on the PC. Hold **PTT** to transmit; **HOLD** latches it. The first time, the app asks for consent to transmit.
+The display with the frequency and waterfall stays at the top while the controls scroll below. Tune by dragging the frequency, with the arrow buttons, by typing, or by tapping the RF spectrum. **VOL** under *Phone listening volume* sets how loud you hear the radio on this phone, up to 300% with a limiter for strong signals; it changes nothing in the radio or on the PC. Hold **PTT** to transmit; **HOLD** latches it. The first time, the app asks for consent to transmit.
+
+**REC** records reception on the PC or server. An incoming call mutes the radio and releases PTT; listening returns after the call. If another app takes over the sound, tap the blue bar.
 
 **Safety:** the phone needs the PIN and must be in the local network. It cannot change the program's settings, the radio menu or memories. PTT is released 1.5 s after the connection is lost, when you leave the app, and when the time limit runs out. Transmitting from the phone can be disabled on the PC.
 
@@ -122,8 +131,8 @@ Connect the radio over USB to a Linux computer without a monitor, for example a 
 **Requirements:** Debian 11+, Ubuntu 22.04+ or Raspberry Pi OS (Bullseye or newer), Python 3.9+, systemd, internet access during installation. The installer was tested on Ubuntu 24.04.
 
 ```
-tar xzf TRX-Console-2.4.1-Linux.tar.gz
-cd TRX-Console-2.4.1-Linux/linux
+tar xzf TRX-Console-2.4.2-Linux.tar.gz
+cd TRX-Console-2.4.2-Linux/linux
 sudo ./install.sh
 ```
 
@@ -142,6 +151,15 @@ The installer asks for the administrator password, creates a service that starts
 ![Server panel in the Windows program](../Screenshots/pc-server-en.png)
 
 The blue bar shows which server you are operating; *Back to this computer* returns to the local radio. A **SERVER** button at the top reconnects to a saved server, and the program can connect to it at every start. The password is not stored: the login is remembered for up to 12 hours. If the server's certificate changes, the program sends nothing, not even the password, and asks again. Leaving the panel releases PTT.
+
+### WSJT-X on the PC, radio on the server
+
+1. The server and the PC program must both be version 2.4.2 or newer.
+2. On the PC, in *Settings → Linux server*, tick *While the server panel is open, programs on this computer control the radio on the server*.
+3. For WSJT-X audio, install **two different** virtual cables, for example VB-CABLE A and B. Choose the first as *Radio audio to WSJT-X* and as *Input* in WSJT-X. Choose the second as *Output* in WSJT-X and as *WSJT-X audio to the radio*. A logger alone needs no cables.
+4. Open the server panel. WSJT-X keeps the address `127.0.0.1:4532`; it reconnects by itself or after *Test CAT*. The blue bar shows whether the programs are connected.
+
+Back on this computer's panel, the programs control the local radio again. If the connection fails or the PC freezes, the server releases PTT after about 2 seconds. Closing the panel ends forwarding after 15 seconds.
 
 ### Connecting from a browser
 
@@ -165,7 +183,7 @@ Open `https://ADDRESS:7843/`. The browser warns about an unknown certificate, be
 **If something does not work**
 - *The radio port is busy:* often ModemManager: `sudo systemctl disable --now ModemManager`.
 - *The radio transmits for a moment when connecting:* set *USB SEND* to OFF; Linux briefly raises RTS/DTR when it opens a port.
-- `rigctld` and WSJT-X work on the server itself, not over the network. `rigctld` in the Windows program always controls the radio connected to that computer.
+- *WSJT-X stops answering after you open or leave the server panel:* the radio has changed, so the connection was closed on purpose; click *Test CAT*.
 
 ## 10. Supported radios and limitations
 
@@ -193,4 +211,5 @@ docs/      manuals
 
 - **Settings:** `%APPDATA%\TRXConsole` on Windows, `~/.trxconsole` on Linux, `/var/lib/trxconsole/.trxconsole` for the server.
 - **Android app:** open `android` in Android Studio, or run `./gradlew assembleDebug`. An APK you build yourself is signed with your own key, so uninstall the released app first.
-- **Tests** (no radio needed), in `pc`: `python tests/test_ik.py`, `test_nowy_cat.py`, `test_stary_cat.py`, `test_21.py`, and `test_server.py` and `test_link.py` on Linux.
+- **Tests** (no radio needed), in `pc`: `python tests/test_ik.py`, `test_nowy_cat.py`, `test_stary_cat.py`, `test_21.py`, and `test_server.py`, `test_link.py` and `test_242.py` on Linux. GitHub runs all of them after every change.
+- **Windows program:** `pc\build_exe.bat`, or the [workflow](../.github/workflows/windows.yml) that GitHub runs.

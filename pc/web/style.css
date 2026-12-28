@@ -59,6 +59,10 @@ input[type=range]{accent-color:var(--cyan);width:100%}
 button.icon{background:none;border:none;box-shadow:none;font-size:19px;padding:2px 8px}
 button.power{color:var(--green)} button.power.off{color:var(--red)}
 #toast{position:fixed;top:52px;left:50%;transform:translateX(-50%);background:#3a1010;border:1px solid var(--red);color:#ffd5d5;padding:8px 16px;border-radius:4px;z-index:50;display:none;max-width:70vw}
+#swrTrip{position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:14px;background:#7a0c0c;border:2px solid var(--red);border-radius:6px;padding:10px 16px;color:#fff;box-shadow:0 6px 24px rgba(0,0,0,.6)}
+#swrTrip b{font:800 16px var(--digits)}
+button.chip{cursor:pointer}
+#updInfo a{color:var(--cyan2)}
 #toast.info{background:#0a2a4a;border-color:var(--cyan);color:#d6f1ff}
 
 /* ---- układ ---- */

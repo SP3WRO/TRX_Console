@@ -5,15 +5,19 @@ bo serwer ma własny certyfikat (przeglądarka by ostrzegała), a mikrofon dzia�
 127.0.0.1. Certyfikat zapamiętujemy przy pierwszym połączeniu; gdy się zmieni, nic nie zostanie wysłane (także hasło).
 Logowanie i wszystkie uprawnienia sprawdza serwer – tunel niczego nie omija."""
 import asyncio
+import base64
 import hashlib
 import json
 import logging
 import re
+import os
 import socket
 import ssl
+import struct
 import time
 
-from . import i18n
+from . import i18n, webauth
+from .audio import AudioEngine
 
 log = logging.getLogger("link")
 DISCOVERY_PORT = 7399
@@ -154,6 +158,9 @@ BAR_JS = """(() => {
   const s = document.createElement("span"); s.textContent = %(title)s; b.append(s);
   const a = document.createElement("a"); a.href = %(home)s; a.textContent = %(back)s;
   a.style.cssText = "margin-left:auto;color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.55);border-radius:4px;padding:2px 9px";
+  const q = document.createElement("span"); q.style.cssText = "font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"; b.append(q);
+  const upd = () => fetch("/__link/state").then(r => r.json()).then(j => { q.textContent = j.text; q.style.color = j.bad ? "#ffd27a" : ""; }).catch(() => {});
+  upd(); setInterval(upd, 3000);
   b.append(a); document.body.append(b);
   document.body.style.cssText += ";box-sizing:border-box;padding-top:26px";
 })();
@@ -173,6 +180,10 @@ class Link:
         self.server = None
         self.port = 0
         self.target = None          # dict: host, port, fp, name
+        self.token = ""             # sesja zalogowanego panelu; tylko w pamięci
+        self.panels = 0             # otwarte panele serwera
+        self.gone = 0
+        self.bridge = None
 
     async def start(self, target):
         self.target = dict(target)
@@ -188,7 +199,74 @@ class Link:
         self.port = self.server.sockets[0].getsockname()[1]
         log.info("tunel 127.0.0.1:%d -> %s:%s", self.port, target["host"], target["port"])
 
+    # ---------------- WSJT-X i logi na tym komputerze, radio na serwerze
+    def rig_active(self):
+        return self.bridge is not None
+
+    def reconfigure(self):
+        """Panel serwera otwarty i zgoda w ustawieniach = programy sterują radiem na serwerze."""
+        self._drop()
+        if self.core.settings.get("link_rig") and self.panels and self.token:
+            self.bridge = Bridge(self)
+            self.bridge.start()
+            self.core.log_bridge(True)
+
+    def _drop(self):
+        b, self.bridge = self.bridge, None
+        if b:
+            b.stop()
+            self.core.log_bridge(False)
+
+    def leave(self):
+        """Panel tego komputera wrócił na ekran."""
+        self._drop()
+        self.token = ""
+
+    async def rigctl(self, r, w):
+        """Połączenie WSJT-X/logu przekazane do rigctld na serwerze. Zerwanie z którejkolwiek strony zwalnia tam PTT."""
+        t, sw = self.target, None
+        try:
+            sr, sw, _ = await open_tls(t["host"], int(t["port"]), t["fp"])
+            sw.write(("GET /rigctl HTTP/1.1\r\nHost: %s:%d\r\nUpgrade: trx-rigctl\r\nConnection: Upgrade\r\nCookie: %s=%s\r\n\r\n"
+                      % (t["host"], int(t["port"]), "trxs", self.token)).encode())
+            head = await asyncio.wait_for(sr.readuntil(b"\r\n\r\n"), 8)
+            if b" 101 " not in head.split(b"\r\n")[0]:
+                self.core.notify({"error": "Serwer nie przyjął programu (WSJT-X/log). Potrzebna jest wersja 2.4.2 lub nowsza na serwerze"})
+                return
+            both = {asyncio.ensure_future(self._pipe(r, sw)), asyncio.ensure_future(self._pipe(sr, w))}
+            await asyncio.wait(both, return_when=asyncio.FIRST_COMPLETED)
+            for x in both:
+                x.cancel()
+        except (LinkError, OSError, asyncio.TimeoutError, asyncio.IncompleteReadError, asyncio.LimitOverrunError) as e:
+            log.warning("rigctl -> serwer: %s", e)
+        finally:
+            if sw:
+                sw.close()
+
+    def _bridge_text(self):
+        T, b = (lambda s: i18n.tr(s, self._lang())), self.bridge
+        if not b:
+            return {"text": "", "bad": False}
+        st, err = b.state or ("wait", "")
+        if st != "on":
+            return {"text": T("WSJT-X i log: czekam na serwer"), "bad": True}
+        if err:
+            return {"text": "WSJT-X: " + T(err), "bad": True}
+        n = self.core.rigctld.clients if self.core.rigctld else 0
+        return {"text": T("WSJT-X i log sterują tym radiem (programów: %d)" % n) if self.core.rigctld
+                else T("WSJT-X i log: włącz rigctld w ustawieniach tego komputera"), "bad": not self.core.rigctld}
+
+    def _panel(self, d, token=""):
+        self.panels += d
+        if d > 0:
+            self.token = token
+            if not self.bridge or self.bridge.token != token:
+                self.reconfigure()
+        else:
+            self.gone = time.time()
+
     async def stop(self):
+        self._drop()
         if self.server:
             self.server.close()
             self.server = None
@@ -237,6 +315,8 @@ class Link:
                 js = BAR_JS % {"title": json.dumps(title), "home": json.dumps(self._home()),
                                "back": json.dumps("← " + T("Wróć do tego komputera"))}
                 return self._reply(w, "200 OK", js.encode("utf8"), "application/javascript; charset=utf-8")
+            if path == "/__link/state":
+                return self._reply(w, "200 OK", json.dumps(self._bridge_text()).encode("utf8"), "application/json")
             t = self.target
             try:
                 sr, sw, _ = await open_tls(t["host"], int(t["port"]), t["fp"])
@@ -247,6 +327,8 @@ class Link:
                 return self._error(w, path, False)
             upstream = "%s:%d" % (t["host"], int(t["port"]))
             ws = h.get("upgrade", "").lower() == "websocket"
+            if h.get("upgrade") and not ws:
+                return self._reply(w, "403 Forbidden", b"upgrade", "text/plain")
             out = [lines[0], "Host: " + upstream]
             for k, v in hd:
                 lk = k.lower()
@@ -258,12 +340,19 @@ class Link:
             sw.write(("\r\n".join(out) + "\r\n\r\n").encode("latin1"))
             up = asyncio.ensure_future(self._pipe(r, sw))
             try:
-                await self._answer(sr, w, path)
+                code = await self._answer(sr, w, path)
                 if ws:
+                    panel = code == 101 and path == "/ws"
+                    if panel:
+                        self._panel(1, webauth.cookie_token(h) or "")
                     down = asyncio.ensure_future(self._pipe(sr, w))
                     # koniec jednej strony zamyka drugą: serwer od razu wie, że panel zniknął, i zwalnia PTT
-                    await asyncio.wait({up, down}, return_when=asyncio.FIRST_COMPLETED)
-                    down.cancel()
+                    try:
+                        await asyncio.wait({up, down}, return_when=asyncio.FIRST_COMPLETED)
+                    finally:
+                        down.cancel()
+                        if panel:
+                            self._panel(-1)
                 else:
                     await self._pipe(sr, w)
             finally:
@@ -300,6 +389,7 @@ class Link:
             out.append(ln)
         w.write(("\r\n".join(out) + "\r\n\r\n").encode("latin1") + (body or b""))
         await w.drain()
+        return int((head[0].split(" ") + ["0"])[1])
 
     @staticmethod
     async def _pipe(r, w):
@@ -312,6 +402,130 @@ class Link:
                 await w.drain()
         except (OSError, asyncio.IncompleteReadError):
             return
+
+
+class Bridge:
+    """Dźwięk między serwerem a wirtualnymi kablami tego komputera oraz znak życia, bez którego serwer nie nada."""
+
+    def __init__(self, link):
+        self.link, self.core, self.token = link, link.core, link.token
+        self.loop = asyncio.get_running_loop()
+        self.task = None
+        self.engine = None
+        self.tx = False
+        self.w = None
+        self.state = ""
+
+    def start(self):
+        self.task = asyncio.ensure_future(self._run())
+
+    def stop(self):
+        if self.task:
+            self.task.cancel()
+        self._status("off")
+
+    def _status(self, s, err=""):
+        if (s, err) != self.state:
+            self.state = (s, err)
+            self.core.notify({"bridge": s, "bridge_error": err})
+
+    def _mic(self, pcm):
+        """Z wątku karty: dźwięk WSJT-X, wysyłany tylko podczas nadawania."""
+        if self.tx:
+            self.loop.call_soon_threadsafe(self._send, 2, b"\x10" + pcm)
+
+    def _send(self, op, data):
+        w = self.w
+        if not w or w.transport.is_closing() or (op == 2 and w.transport.get_write_buffer_size() > 24000):
+            return
+        n, m = len(data), os.urandom(4)
+        hdr = struct.pack("!BB", 0x80 | op, 0x80 | n) if n < 126 else struct.pack("!BBH", 0x80 | op, 0xFE, n)
+        k = (m * (n // 4 + 1))[:n]
+        w.write(hdr + m + (int.from_bytes(data, "little") ^ int.from_bytes(k, "little")).to_bytes(n, "little"))
+
+    def _json(self, **o):
+        self._send(1, json.dumps(o).encode())
+
+    def _audio(self):
+        s = self.core.settings
+        rx, tx = s.get("link_rx_out") or "", s.get("link_tx_in") or ""
+        if not rx and not tx:
+            return ""
+        e = AudioEngine(self._mic, lambda b: None)
+        e.prefill, e.max_queue = 0.15, 1.0          # ciągły odbiór: większy zapas niż przy rozmowie
+        err = e.start_pipe(tx, rx)
+        self.engine = None if err else e
+        return err or ""
+
+    async def _run(self):
+        err = await self.loop.run_in_executor(None, self._audio)
+        try:
+            while True:
+                try:
+                    await self._session(err)
+                except (LinkError, OSError, asyncio.TimeoutError, asyncio.IncompleteReadError, asyncio.LimitOverrunError, ValueError) as e:
+                    log.info("mostek: %s", e)
+                self.tx = False
+                self._status("wait", err)
+                await asyncio.sleep(2)
+        finally:
+            self.tx = False
+            if self.w:
+                self.w.close()
+            if self.engine:
+                self.engine.stop()
+
+    async def _alive(self):
+        n = 0
+        while True:
+            self._json(t="cmd", c="bridge_alive")
+            n += 1
+            if n % 8 == 0:
+                self._send(9, b"")          # odpowiedź na ping: wiemy, że serwer żyje, także gdy radio milczy
+            if not self.link.panels and time.time() - self.link.gone > 15:      # panel zamknięty: nikt nie pilnuje radia
+                self.loop.call_soon(self.link.leave)
+                return
+            await asyncio.sleep(0.5)
+
+    async def _session(self, err):
+        t = self.link.target
+        r, self.w, _ = await open_tls(t["host"], int(t["port"]), t["fp"])
+        alive = None
+        try:
+            host = "%s:%d" % (t["host"], int(t["port"]))
+            self.w.write(("GET /ws?lang=%s HTTP/1.1\r\nHost: %s\r\nOrigin: https://%s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                          "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: %s\r\nCookie: %s=%s\r\n\r\n"
+                          % (self.link._lang(), host, host, base64.b64encode(os.urandom(16)).decode(), "trxs", self.token)).encode())
+            head = await asyncio.wait_for(r.readuntil(b"\r\n\r\n"), 8)
+            if b" 101 " not in head.split(b"\r\n")[0]:
+                raise LinkError("serwer odmówił")
+            e = self.engine
+            self._json(t="hello", kind="bridge", name="WSJT-X / log", fft=False, audio=bool(e and e.outstream), lang=self.link._lang())
+            alive = asyncio.ensure_future(self._alive())
+            while True:
+                a, b = await asyncio.wait_for(r.readexactly(2), 30)
+                n = b & 127
+                if n > 125:
+                    n = int.from_bytes(await r.readexactly(2 if n == 126 else 8), "big")
+                if n > 8_000_000:
+                    raise LinkError("ramka")
+                d = await r.readexactly(n)
+                op = a & 15
+                if op == 8:
+                    raise LinkError("koniec")
+                if op == 2 and d[:1] == b"\x01" and e and e.outstream:
+                    e.push_tx_pcm12(d[1:])
+                elif op == 1:
+                    m = json.loads(d)
+                    st = m.get("state") if m.get("t") == "welcome" else m.get("s") if m.get("t") == "state" else None
+                    if m.get("t") == "welcome":
+                        self._status("on", err)
+                    if st and "ptt_source" in st:
+                        self.tx = st["ptt_source"] == "rignet"
+        finally:
+            if alive:
+                alive.cancel()
+            self.w.close()
 
 
 async def handle(core, c, m):

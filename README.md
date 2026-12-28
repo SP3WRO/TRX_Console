@@ -21,7 +21,8 @@ You see only what your radio has. Bands, modes, buttons and sliders come from th
 - **Spectrum and waterfall:** audio spectrum from any radio with a sound interface; the radio's own RF spectrum from Icom models that send it over CI-V, such as the IC-7300, IC-705 and IC-9700.
 - **Memories and repeaters:** read, edit and write memory channels, import and export CHIRP CSV, and fill the radio from the [przemienniki.net](https://przemienniki.net) list sorted by distance.
 - **Yaesu menu editor:** the whole EX menu of the FTDX10, FT-991, FT-991A and FT-891, with backup to a file.
-- **Other programs:** `rigctld` server for WSJT-X, JTDX and Log4OM, DX Cluster with click-to-tune, voice CQ with a beacon.
+- **Other programs:** `rigctld` server for WSJT-X, JTDX and Log4OM, DX Cluster with click-to-tune, voice CQ with a beacon. With the radio on a Linux server, WSJT-X and loggers can stay on your PC.
+- **Recording and protection:** reception recorded to WAV, transmission stopped at high SWR (can be turned off), settings backup, notice of a new version.
 - **Languages:** English and Polish, chosen separately on each device.
 
 ### Supported radios
@@ -70,9 +71,10 @@ The screenshots were taken with the built-in radio simulator.
 
 | Where | How |
 |---|---|
-| **Windows** | Install [Python 3.11+](https://www.python.org/downloads/) (tick *Add to PATH*), unpack `TRX-Console-2.4.1-Windows.zip` and run `pc\start.bat`. |
-| **Linux server** | Unpack `TRX-Console-2.4.1-Linux.tar.gz`, then `cd TRX-Console-2.4.1-Linux/linux && sudo ./install.sh`. |
-| **Android 8+** | Install `TRX-Remote-2.4.1.apk`, press **SEARCH** and enter the PIN shown by TRX Console. |
+| **Windows** | Unpack `TRX-Console-2.4.2-Windows-exe.zip` and run `TRX Console by SP3WRO.exe`. The program is [not signed yet](CODE_SIGNING.md): if SmartScreen stops it, choose *More info → Run anyway*. |
+| **Windows, from source** | Install [Python 3.11+](https://www.python.org/downloads/) (tick *Add to PATH*), unpack `TRX-Console-2.4.2-Windows.zip` and run `pc\start.bat`. |
+| **Linux server** | Unpack `TRX-Console-2.4.2-Linux.tar.gz`, then `cd TRX-Console-2.4.2-Linux/linux && sudo ./install.sh`. |
+| **Android 8+** | Install `TRX-Remote-2.4.2.apk`, press **SEARCH** and enter the PIN shown by TRX Console. |
 
 No radio at hand? Choose the port `SIM` and any model to try everything on a simulator.
 
@@ -105,7 +107,8 @@ Widzisz tylko to, co ma Twoje radio. Pasma, tryby, przyciski i suwaki pochodzą 
 - **Widmo i waterfall:** widmo dźwięku z każdego radia z interfejsem audio, a w Icomach, które wysyłają je przez CI-V (np. IC-7300, IC-705, IC-9700), także prawdziwe widmo pasma.
 - **Pamięci i przemienniki:** odczyt, edycja i zapis kanałów, import i eksport CSV z CHIRP, wysyłanie do radia przemienników z [przemienniki.net](https://przemienniki.net) według odległości.
 - **Menu Yaesu:** całe menu EX w FTDX10, FT-991, FT-991A i FT-891, z kopią do pliku.
-- **Inne programy:** serwer `rigctld` dla WSJT-X, JTDX i Log4OM, DX Cluster ze strojeniem kliknięciem, VOICE CQ z beaconem.
+- **Inne programy:** serwer `rigctld` dla WSJT-X, JTDX i Log4OM, DX Cluster ze strojeniem kliknięciem, VOICE CQ z beaconem. Gdy radio stoi przy serwerze Linux, WSJT-X i log mogą zostać na Twoim PC.
+- **Nagrywanie i ochrona:** zapis odbioru do WAV, przerwanie nadawania przy wysokim SWR (można wyłączyć), kopia ustawień, informacja o nowej wersji.
 - **Języki:** polski i angielski, osobno na każdym urządzeniu.
 
 ### Obsługiwane radiostacje
@@ -151,9 +154,10 @@ Zrzuty pochodzą z wbudowanego symulatora radia.
 
 | Gdzie | Jak |
 |---|---|
-| **Windows** | Zainstaluj [Pythona 3.11+](https://www.python.org/downloads/) (zaznacz *Add to PATH*), rozpakuj `TRX-Console-2.4.1-Windows.zip` i uruchom `pc\start.bat`. |
-| **Serwer Linux** | Rozpakuj `TRX-Console-2.4.1-Linux.tar.gz`, potem `cd TRX-Console-2.4.1-Linux/linux && sudo ./install.sh`. |
-| **Android 8+** | Zainstaluj `TRX-Remote-2.4.1.apk`, naciśnij **SZUKAJ** i wpisz PIN z TRX Console. |
+| **Windows** | Rozpakuj `TRX-Console-2.4.2-Windows-exe.zip` i uruchom `TRX Console by SP3WRO.exe`. Program [nie jest jeszcze podpisany](CODE_SIGNING.md): jeśli SmartScreen go zatrzyma, wybierz *Więcej informacji → Uruchom mimo to*. |
+| **Windows, ze źródeł** | Zainstaluj [Pythona 3.11+](https://www.python.org/downloads/) (zaznacz *Add to PATH*), rozpakuj `TRX-Console-2.4.2-Windows.zip` i uruchom `pc\start.bat`. |
+| **Serwer Linux** | Rozpakuj `TRX-Console-2.4.2-Linux.tar.gz`, potem `cd TRX-Console-2.4.2-Linux/linux && sudo ./install.sh`. |
+| **Android 8+** | Zainstaluj `TRX-Remote-2.4.2.apk`, naciśnij **SZUKAJ** i wpisz PIN z TRX Console. |
 
 Nie masz radia pod ręką? Wybierz port `SIM` i dowolny model, a sprawdzisz wszystko na symulatorze.
 
@@ -170,6 +174,12 @@ Możesz też pobrać sam kod: *Code → Download ZIP* zawiera program na Windows
 Masz takie radio? [Wypełnij krótkie zgłoszenie](../../issues/new/choose): to najlepsza pomoc dla projektu.
 
 ---
+
+## Code signing policy
+
+See [CODE_SIGNING.md](CODE_SIGNING.md) for signing, roles, privacy and uninstalling. Third-party licenses: [THIRD-PARTY.md](THIRD-PARTY.md).
+
+Podpisywanie programu, prywatność i odinstalowanie: [CODE_SIGNING.md](CODE_SIGNING.md).
 
 ## Credits / Podziękowania
 

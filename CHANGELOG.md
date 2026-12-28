@@ -1,5 +1,23 @@
 # Changelog / Historia zmian
 
+## 2.4.2 – 2026-12-28
+- EN:
+  - Ready-made Windows program (`.exe`), built by GitHub from the source code.
+  - Audio to the phone and to the server's browser panel takes about 25 kb/s instead of 192 kb/s (Opus). Older versions still work together.
+  - WSJT-X and loggers on your PC can control a radio connected to a Linux server, with audio through virtual cables. The server must also be version 2.4.2.
+  - Transmission stops at high SWR and stays blocked until you confirm. On by default at SWR 3; can be changed or turned off in *Settings → Radio*.
+  - Reception recording to WAV, also started from the phone. Settings backup to a file. Notice of a new version.
+  - Phone: an incoming call mutes the radio and releases PTT. The volume slider ends at 300%.
+  - Fixed: closing a logger no longer ends a transmission started by WSJT-X.
+- PL:
+  - Gotowy program dla Windows (`.exe`), budowany przez GitHub z kodu źródłowego.
+  - Dźwięk do telefonu i do panelu serwera w przeglądarce zajmuje ok. 25 kb/s zamiast 192 kb/s (Opus). Starsze wersje nadal ze sobą współpracują.
+  - WSJT-X i logi na PC mogą sterować radiem przy serwerze Linux, z dźwiękiem przez wirtualne kable. Serwer też musi mieć wersję 2.4.2.
+  - Wysokie SWR przerywa nadawanie i blokuje je do potwierdzenia. Domyślnie włączone od SWR 3; zmienisz to lub wyłączysz w *Ustawienia → Radio*.
+  - Nagrywanie odbioru do WAV, także z telefonu. Kopia ustawień do pliku. Informacja o nowej wersji.
+  - Telefon: rozmowa przychodząca wycisza radio i puszcza PTT. Suwak głośności kończy się na 300%.
+  - Poprawka: zamknięcie logu nie kończy już nadawania rozpoczętego przez WSJT-X.
+
 ## 2.4.1 – 2026-12-25
 - EN: TRX Remote: listening volume slider, up to 600% with a limiter, on the phone only.
 - PL: TRX Remote: suwak głośności odsłuchu, do 600% z ogranicznikiem, tylko w telefonie.

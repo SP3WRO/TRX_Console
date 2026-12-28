@@ -419,5 +419,20 @@
 "Wróć do tego komputera": "Back to this computer",
 "Serwer:": "Server:",
 "Ta funkcja działa tylko w programie na PC": "This function works only in the PC program",
-"Odcisk certyfikatu:": "Certificate fingerprint:"
+"Odcisk certyfikatu:": "Certificate fingerprint:",
+"Nadawanie zablokowane po wysokim SWR (%.1f). Sprawdź antenę i naciśnij ODBLOKUJ": "Transmitting is blocked after high SWR (%.1f). Check the antenna and press UNBLOCK",
+"Wysokie SWR: %.1f. Nadawanie przerwane – sprawdź antenę": "High SWR: %.1f. Transmission stopped – check the antenna",
+"wysokie SWR": "high SWR",
+"Utracono łączność z programem na PC": "Connection to the PC program lost",
+"Najpierw włącz AUDIO – bez dźwięku z radia nie ma czego nagrywać": "Turn AUDIO on first – without audio from the radio there is nothing to record",
+"To nagranie jeszcze trwa": "This recording is still in progress",
+"To nie jest kopia ustawień TRX Console": "This is not a TRX Console settings backup",
+"Za mało miejsca na dysku na nagranie": "Not enough disk space to record",
+"Nie można zapisać nagrania: %s": "Cannot save the recording: %s",
+"Nagrywanie przerwane: %s": "Recording stopped: %s",
+"Nagrywanie zakończone po 12 godzinach": "Recording finished after 12 hours",
+"Serwer nie przyjął programu (WSJT-X/log). Potrzebna jest wersja 2.4.2 lub nowsza na serwerze": "The server did not accept the program (WSJT-X/logger). The server needs version 2.4.2 or newer",
+"WSJT-X i log: czekam na serwer": "WSJT-X and logger: waiting for the server",
+"WSJT-X i log sterują tym radiem (programów: %d)": "WSJT-X and loggers control this radio (programs: %d)",
+"WSJT-X i log: włącz rigctld w ustawieniach tego komputera": "WSJT-X and logger: turn on rigctld in the settings of this computer"
 }

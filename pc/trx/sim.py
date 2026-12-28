@@ -33,6 +33,7 @@ def _default_raw(it):
 
 
 class _SimCore:
+    swr_raw = 30
     def __init__(self, model="FTDX10"):
         self.real = model if model in rigs.PROFILES and rigs.PROFILES[model]["protocol"] == "new" else "FTDX10"
         self.model = self.real if self.real in IDS else SIM_BASE.get(self.real, "FTDX10")
@@ -245,7 +246,7 @@ class _SimCore:
             if n == "8" and not self.p["cmd"]["has_vdd"]:
                 return "?;"
             if s["tx"]:
-                v = {"5": 150 + s["pc"] // 3, "6": 30, "4": 40, "3": 20, "7": 150, "8": 185}.get(n, 0)
+                v = {"5": 150 + s["pc"] // 3, "6": self.swr_raw, "4": 40, "3": 20, "7": 150, "8": 185}.get(n, 0)
             else:
                 v = {"8": 190, "7": 10}.get(n, 0)
             return ("RM%s%03d000;" if self.model == "FTDX10" else "RM%s%03d;") % (n, v)
@@ -543,6 +544,9 @@ class SimSerial(_SimCore):
     def _handle(self, c):
         s = self.s
         if not c:
+            return None
+        if c.startswith("ZZS") and c[3:].isdigit():       # tylko symulator: SWR do sprawdzenia ochrony nadajnika, np. ZZS150;
+            self.swr_raw = min(255, int(c[3:]))
             return None
         if re.match(r"[A-Z]{2}", c) and self.cs and c[:2] not in self.cs:
             return "?;" if s["ps"] else None

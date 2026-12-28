@@ -7,6 +7,7 @@ import logging
 import os
 import secrets
 import socket
+import sys
 import struct
 import threading
 import time
@@ -17,7 +18,8 @@ from . import catalog, menudefs
 from .tools import RadioTools, ToolError, import_csv, export_csv
 from .iktools import EngineTools
 from .ikbase import CatError as IkError
-from . import repeaters, firewall, i18n, remote_link, webauth
+from . import backup, opus, repeaters, firewall, i18n, remote_link, update, webauth
+from .recorder import Recorder, rec_dir
 from .cluster import Cluster
 from .names import StationNames
 from .rigctld import RigctldServer
@@ -27,13 +29,13 @@ from .voicecq import VoiceCQ
 from .wsjtx import start_wsjtx
 
 log = logging.getLogger("core")
-VERSION = "2.4.1"
+VERSION = "2.4.2"
 
 LOCAL_ONLY = {"connect", "disconnect", "settings_set", "cat_raw", "audio_start", "audio_stop",
               "voice_delete", "voice_name", "remote_pin_new", "cluster_cmd", "cat_overrides",
               "menu_write", "menu_restore", "mem_write", "mycall_write", "cat_item_set", "rpt_offset_set",
               "mem_import_csv", "mem_export_csv", "rpt_fetch", "rpt_load", "rpt_send", "firewall_check",
-              "firewall_fix", "admin_pw_set", "link_search", "link_open", "link_forget", "freq_name", "remote_plan", "remote_apply", "remote_restore", "rpt_check"}
+              "firewall_fix", "admin_pw_set", "rec_folder", "link_search", "link_open", "link_forget", "freq_name", "remote_plan", "remote_apply", "remote_restore", "rpt_check"}
 # z telefonu niedostępne, gdy wyłączono "Pozwól nadawać z telefonu"
 REMOTE_TX = {"voice_tx", "beacon_start"}
 # polecenia przestrajające - wstrzymane, gdy program zapisuje pamięci radia
@@ -62,7 +64,7 @@ class Core:
         self.loop = None
         self.clients = {}
         self.app = {"version": VERSION, "audio": "off", "cluster_state": "off", "rigctld_clients": 0,
-                    "ptt_source": "", "remote_clients": 0, "wsjtx_mode": ""}
+                    "ptt_source": "", "remote_clients": 0, "wsjtx_mode": "", "rec": False, "swr_trip": 0}
         self.cat = Radio(on_change=self._cat_change, overrides=self.settings.get("cat_overrides", {}),
                          settings=self.settings)
         self.cat.poll_interval = float(self.settings.get("poll", 0.15))
@@ -78,6 +80,12 @@ class Core:
         self.link = remote_link.Link(self)      # panel serwera Linux w oknie programu
         self._webroot = webroot
         self.rigctld = None
+        self.rignet = RigctldServer(self, src="rignet")     # WSJT-X i logi z innego PC (przez zalogowany program)
+        self.bridge_seen = 0            # ostatni znak życia tego programu
+        self.rec = Recorder(self._rec_label, self.notify)
+        self._opus = None
+        self._swr_hits = 0
+        self._rec_tick = 0
         self.wsjtx = None
         self.discovery = None
         self.ptt_source = ""
@@ -136,6 +144,7 @@ class Core:
         self.loop.create_task(self._watchdog())
         self.loop.create_task(self._reconnector())
         self.loop.create_task(self._rpt_startup())
+        self.loop.create_task(self._updates())
         if s.get("remote_enabled"):
             self.loop.create_task(self._firewall_notify())
 
@@ -410,8 +419,41 @@ class Core:
                 c.send_text(enc[c.lang])
 
     def _on_pcm(self, pcm):
+        self.rec.feed(pcm)
         if self.loop:
-            self.loop.call_soon_threadsafe(self._bin_all, b"\x01" + pcm, "audio")
+            self.loop.call_soon_threadsafe(self._audio_all, pcm)
+
+    def _audio_all(self, pcm):
+        """0x01 = PCM16 12 kHz, 0x04 = ramka Opus 40 ms (klienci, którzy ją umieją)."""
+        want = [c for c in list(self.clients.values()) if c.authed and c.want_audio]
+        for c in want:
+            if not c.opus:
+                c.send_bin(b"\x01" + pcm)
+        comp = [c for c in want if c.opus]
+        if not comp:
+            self._opus = None
+            return
+        if self._opus is None:
+            self._opus = opus.Encoder()
+        for pkt in self._opus.feed(pcm):
+            for c in comp:
+                c.send_bin(b"\x04" + pkt)
+
+    def _rec_label(self):
+        st = self.cat.state
+        return "%.4fMHz_%s" % ((st.get("freq_a") or 0) / 1e6, st.get("mode_a") or "")
+
+    async def _updates(self):
+        await asyncio.sleep(20)
+        while True:
+            if self.settings.get("update_check", True):
+                try:
+                    v = await self.loop.run_in_executor(None, update.latest, VERSION)
+                    if v:
+                        self.notify({"update": {"latest": v, "newer": update.newer(v, VERSION), "url": update.PAGE}})
+                except Exception as e:
+                    log.info("sprawdzenie nowej wersji: %s", e)
+            await asyncio.sleep(24 * 3600)
 
     def _on_fft(self, line):
         if self.loop:
@@ -431,6 +473,12 @@ class Core:
         if self._raw_watchers:
             self._post({"t": "raw", "d": d, "x": t})
 
+    def log_bridge(self, on):
+        """Programy na tym komputerze przełączyły się na inne radio: zamknij stare połączenia, WSJT-X połączy się od nowa."""
+        log.info("rigctld steruje radiem %s", "na serwerze" if on else "tego komputera")
+        if self.rigctld:
+            self.rigctld.kick()
+
     # ================================================================ PTT
     def set_ptt(self, on, source):
         """Zwraca None gdy OK, albo tekst błędu. Wołane z pętli programu i z wątku VOICE CQ."""
@@ -439,6 +487,10 @@ class Core:
                 return "Radio nie jest połączone"
             if on and self.cat.profile["caps"].get("ptt") is False:
                 return "%s nie włącza nadawania przez CAT" % self.cat.profile["name"]
+            if on and self.app.get("swr_trip"):
+                return "Nadawanie zablokowane po wysokim SWR (%.1f). Sprawdź antenę i naciśnij ODBLOKUJ" % self.app["swr_trip"]
+            if on and source == "rignet" and time.time() - self.bridge_seen > 2:
+                return "Utracono łączność z programem na PC"
             if on:
                 if self.tools_busy:
                     return "Trwa odczyt lub zapis danych w radiu - nadawanie po zakończeniu"
@@ -454,6 +506,8 @@ class Core:
                     self.voice.stop("ręczny PTT")
                 if source != self.ptt_source:
                     self.ptt_since = time.time()
+                    self._swr_hits = 0
+                    self.cat.state["swr"] = 0       # wskazanie z poprzedniego nadawania jest nieaktualne
                 self.ptt_source = source
                 self.ptt_keepalive = time.time()
                 self.cat.ptt(True)
@@ -470,7 +524,7 @@ class Core:
         if src.startswith("ws:"):
             c = self.clients.get(src[3:])
             return "panel WWW" if c and c.web else "panel PC" if c and c.local else "telefon"
-        return {"voice": "VOICE CQ", "rigctld": "WSJT-X / rigctld"}.get(src, src)
+        return {"voice": "VOICE CQ", "rigctld": "WSJT-X / rigctld", "rignet": "WSJT-X / rigctld"}.get(src, src)
 
     def _voice_ptt(self, on, source):
         return self.set_ptt(on, "voice")
@@ -479,20 +533,49 @@ class Core:
         while True:
             await asyncio.sleep(0.25)
             src = self.ptt_source
-            if not src:
-                continue
             now = time.time()
+            self._swr_guard()
+            if self.rec.on and now - self._rec_tick >= 1:
+                self._rec_tick = now
+                self.notify({"rec_s": self.rec.seconds()})
+            if not src or not self.ptt_source:
+                continue
             if src == "voice" and not self.voice.busy():
                 self.set_ptt(False, "panic")
                 continue
             max_tx = float(self.settings.get("max_tx_s", 180))
-            if src.startswith("ws:") and now - self.ptt_keepalive > 1.5:
+            if (src.startswith("ws:") and now - self.ptt_keepalive > 1.5) or (src == "rignet" and now - self.bridge_seen > 2):
                 log.warning("PTT: brak sygnału od klienta - odpuszczam")
                 self.set_ptt(False, "panic")
                 self.notify({"error": "PTT zwolnione - utracono łączność z klientem"})
             elif src != "voice" and now - self.ptt_since > max_tx:
                 self.set_ptt(False, "panic")
                 self.notify({"error": "PTT zwolnione - przekroczony limit nadawania %d s" % max_tx})
+
+    def _swr_guard(self):
+        """SWR powyżej granicy przez ponad pół sekundy przerywa nadawanie i blokuje je do potwierdzenia."""
+        st = self.cat.state
+        lim = float(self.settings.get("swr_limit") or 0)
+        v = st.get("swr") or 0
+        if not (lim and self.cat.connected and st.get("tx") and not st.get("atu_tuning") and v >= lim):
+            self._swr_hits = 0
+            if not st.get("tx") and v:
+                st["swr"] = 0           # stare wskazanie nie może przerwać następnego nadawania
+            return
+        self._swr_hits += 1
+        if self._swr_hits < 3:
+            return
+        self._swr_hits = 0
+        log.warning("SWR %.1f >= %.1f - przerywam nadawanie", v, lim)
+        first = not self.app.get("swr_trip")
+        self.app["swr_trip"] = v
+        self.voice.stop("wysokie SWR")
+        if self.ptt_source:
+            self.set_ptt(False, "panic")
+        else:                                   # nadajnik włączony mikrofonem przy radiu: próbujemy, ale radio może nie posłuchać
+            self.cat.ptt(False)
+        if first:
+            self.notify({"swr_trip": v, "error": "Wysokie SWR: %.1f. Nadawanie przerwane – sprawdź antenę" % v})
 
     # ================================================================ klienci
     def client_open(self, c):
@@ -504,7 +587,7 @@ class Core:
     def client_close(self, c):
         self.clients.pop(c.id, None)
         self._raw_watchers.discard(c.id)
-        if self.ptt_source == "ws:" + c.id:
+        if self.ptt_source == "ws:" + c.id or (c.kind == "bridge" and self.ptt_source == "rignet"):
             self.set_ptt(False, "panic")
         self._count()
 
@@ -527,7 +610,7 @@ class Core:
         msg = {"t": "welcome", "state": self.full_state(), "profile": prof,
                "models": rigs.model_list(),
                "spots": list(self.cluster.spots)[:60], "voice": self.voice.listing(), "id": c.id,
-               "local": c.local, "version": VERSION,
+               "local": c.local, "version": VERSION, "codecs": ["opus"] if opus.available else [],
                "catalog": self._catalog()}
         if c.local:
             msg["settings"] = self.settings.public()
@@ -539,9 +622,17 @@ class Core:
     def client_bin(self, c, data):
         if not c.authed or not data:
             return
-        if data[0] == 0x10 and self.ptt_source == "ws:" + c.id:
+        own = self.ptt_source == "ws:" + c.id
+        if own:
             self.ptt_keepalive = time.time()
-            self.audio.push_tx_pcm12(data[1:])
+        elif not (self.ptt_source == "rignet" and c.web and c.kind == "bridge"):
+            return
+        if data[0] == 0x10:                 # dźwięk z WSJT-X ma ustawiony poziom, wzmocnienie mikrofonu go nie dotyczy
+            self.audio.push_tx_pcm12(data[1:], None if own else 1.0)
+        elif data[0] == 0x11 and opus.available:        # mikrofon w Opus
+            if c.opus_dec is None:
+                c.opus_dec = opus.Decoder()
+            self.audio.push_tx_pcm12(c.opus_dec.decode(data[1:]))
 
     async def client_msg(self, c, m):
         t = m.get("t")
@@ -561,6 +652,9 @@ class Core:
                 c.lang = m["lang"]
             c.want_audio = bool(m.get("audio", c.want_audio))
             c.want_fft = bool(m.get("fft", True))
+            c.opus = opus.available and "opus" in (m.get("codecs") or [])
+            if c.local and not c.web and c.kind == "pc":
+                self.link.leave()               # na ekranie znów jest panel tego komputera
             if not c.local:
                 self._welcome(c)
                 log.info("Klient zdalny: %s (%s)", c.name, c.ip)
@@ -573,6 +667,8 @@ class Core:
                 c.want_audio = bool(m["audio"])
             if "fft" in m:
                 c.want_fft = bool(m["fft"])
+            if "codecs" in m:
+                c.opus = opus.available and "opus" in (m["codecs"] or [])
             return
         if t == "ping":
             c.send_json({"t": "pong", "ts": m.get("ts")})
@@ -620,6 +716,25 @@ class Core:
             elif m.get("on") and (not c.local or m.get("mic")) and not self.audio.can_tx():
                 return "Nadajesz bez dźwięku: na PC nie działa audio do radia (Ustawienia → Audio)"
             return err
+        if cmd == "bridge_alive":
+            if c.web and c.kind == "bridge":
+                self.bridge_seen = time.time()
+            return None
+        if cmd == "swr_reset":
+            self.app["swr_trip"] = 0
+            self.notify({"swr_trip": 0, "error": ""})
+            return None
+        if cmd == "rec":
+            if not m.get("on"):
+                self.rec.stop()
+                return None
+            if not self.audio.running:
+                return "Najpierw włącz AUDIO – bez dźwięku z radia nie ma czego nagrywać"
+            return self.rec.start()
+        if cmd == "rec_folder":
+            if sys.platform == "win32" and not s.get("server_mode"):
+                os.startfile(rec_dir())
+            return None
         if cmd == "ptt_keepalive":
             if self.ptt_source == src:
                 self.ptt_keepalive = time.time()
@@ -695,6 +810,7 @@ class Core:
             return None if ok else self.app.get("audio_error")
         if cmd == "audio_stop":
             self.voice.stop("audio stop")
+            self.rec.stop()
             self.audio.stop()
             self.notify({"audio": "off"})
             return None
@@ -905,6 +1021,11 @@ class Core:
             self.cat.set_auto_info(bool(s.get("cat_ai", True)))
         if not s.get("auto_reconnect", True):
             self.want_conn = False
+        if not s.get("swr_limit") and self.app.get("swr_trip"):         # ochrona wyłączona: blokada też znika
+            self.app["swr_trip"] = 0
+            self.notify({"swr_trip": 0, "error": ""})
+        if any(old.get(k) != s.get(k) for k in ("link_rig", "link_rx_out", "link_tx_in")):
+            self.link.reconfigure()
         self._names_soon()
         if (old["remote_enabled"], old["http_port"]) != (s["remote_enabled"], s["http_port"]):
             await self._start_http()
@@ -957,12 +1078,42 @@ class Core:
                 self.voice.delete(slot)
                 self.broadcast({"t": "voice", "voice": self.voice.listing()})
                 return 200, "application/json", b'{"ok":true}'
+        if path.startswith("/api/rec") and local:
+            name = path[len("/api/rec/"):]
+            if not name:
+                return 200, "application/json", json.dumps({"items": self.rec.listing(), "folder": rec_dir()}).encode()
+            p = self.rec.path(name)
+            if not p:
+                return 404, "text/plain", b"404"
+            if method == "DELETE":
+                if self.rec.on and self.rec.file == name:
+                    return 400, "text/plain", "To nagranie jeszcze trwa".encode()
+                os.remove(p)
+                return 200, "application/json", b'{"ok":true}'
+            with open(p, "rb") as f:
+                return 200, "attachment:" + name, f.read()
+        if path == "/api/settings" and local:
+            if method == "GET":
+                return 200, "attachment:TRX-Console-settings-%s.json" % time.strftime("%Y-%m-%d"), json.dumps(
+                    backup.export(self.settings, VERSION), ensure_ascii=False, indent=1).encode("utf8")
+            if method == "POST" and len(body) < 2_000_000:
+                try:
+                    new = backup.read(json.loads(body.decode("utf8")))
+                except (ValueError, UnicodeDecodeError) as e:
+                    return 400, "text/plain", ("To nie jest kopia ustawień TRX Console" if isinstance(e, (json.JSONDecodeError, UnicodeDecodeError)) else str(e)).encode()
+                direct = {k: new.pop(k) for k in ("memories", "freq_names", "link_servers", "remote_prep_backup") if k in new}
+                self.settings.update(direct)
+                self.loop.create_task(self._settings_set(new))
+                if "memories" in direct:
+                    self.notify({"memories": direct["memories"]})
+                return 200, "application/json", json.dumps({"ok": True, "count": len(new) + len(direct)}).encode()
         if path == "/api/state":
             return 200, "application/json", json.dumps(self.full_state()).encode()
         return 404, "text/plain", b"404"
 
     async def shutdown(self):
         self.voice.stop("zamknięcie")
+        self.rec.stop()
         if self.ptt_source:
             self.set_ptt(False, "panic")
         self.audio.stop()

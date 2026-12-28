@@ -4,6 +4,7 @@ __pycache__/
 pc/build/
 pc/dist/
 *.spec
+!pc/trxconsole.spec
 android/.gradle/
 android/.kotlin/
 android/build/

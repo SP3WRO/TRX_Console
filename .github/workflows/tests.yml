@@ -1,0 +1,21 @@
+name: Tests
+on:
+  push: {branches: [main]}
+  pull_request:
+permissions: {contents: read}
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.12"}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libopus0 libportaudio2 openssl
+      - run: pip install pyserial numpy sounddevice
+      - name: Testy na symulatorach / Simulator tests
+        working-directory: pc
+        run: |
+          for t in test_242 test_link test_server test_ik test_nowy_cat test_stary_cat test_21; do
+            echo "::group::$t"; python "tests/$t.py" || { echo "::error::$t"; exit 1; }; echo "::endgroup::"
+          done

@@ -16,6 +16,10 @@
 
 ## 1. Windows: instalacja
 
+Rozpakuj `TRX-Console-2.4.2-Windows-exe.zip` i uruchom `TRX Console by SP3WRO.exe`; Python nie jest potrzebny. Program [nie jest jeszcze podpisany](../CODE_SIGNING.md), więc SmartScreen może go za pierwszym razem zatrzymać: *Więcej informacji → Uruchom mimo to*.
+
+Uruchomienie ze źródeł:
+
 1. Zainstaluj Pythona 3.11 lub nowszego z [python.org](https://www.python.org/downloads/) i zaznacz *Add to PATH*.
 2. Rozpakuj archiwum i uruchom `pc\start.bat`. Pierwsze uruchomienie pobiera biblioteki `pyserial`, `numpy`, `sounddevice` i `pywebview`.
 3. Opcjonalnie: `pc\build_exe.bat` tworzy samodzielny program w `pc\dist\TRX Console by SP3WRO`.
@@ -50,6 +54,8 @@ Kliknij nazwę modelu u góry, żeby zobaczyć protokół, źródło zestawu pol
 - **M1–M6:** pamięci programu z częstotliwością, trybem, nazwą, przesunięciem i tonem. Zapis: *STORE*, potem przycisk.
 - **Nazwa stacji:** w trybie pamięci nazwa kanału z radia, w VFO najbliższy przemiennik z listy. Wpisz lokator w *Ustawienia → Przemienniki*. Kliknięcie nazwy pozwala wpisać własną.
 - **PTT:** przycisk, spacja albo *PTT HOLD*. Utrata fokusu okna zwalnia PTT, a limit czasu nadawania ustawisz w *Ustawienia → Zdalny dostęp*.
+- **Wysokie SWR:** gdy radio przez ponad pół sekundy podaje SWR 3 lub więcej, program przerywa nadawanie i blokuje je, dopóki nie klikniesz *ODBLOKUJ* tutaj albo w telefonie. Granicę zmienisz, a ochronę wyłączysz w *Ustawienia → Radio*. Radio musi podawać SWR przez CAT, wskazanie jest przybliżone, a nadawania włączonego mikrofonem ręcznym program może nie zdołać przerwać. Strojenia ATU nie przerywa.
+- **REC:** nagrywa odbiór do WAV (ok. 86 MB na godzinę). Pliki, kopia ustawień i sprawdzanie nowej wersji są w *Ustawienia → Nagrania i kopia*.
 
 ## 4. Okno RADIO
 
@@ -87,6 +93,7 @@ Program sam szuka karty *USB AUDIO CODEC* radia; inną wybierzesz w *Ustawienia 
 - **WSJT-X, JTDX, Log4OM:** wybierz *Hamlib NET rigctl* i adres `127.0.0.1:4532`. Programy dzielą jedno połączenie z radiem.
 - **Przyciski FT8/FT4:** w WSJT-X włącz *Reporting → UDP Server* `127.0.0.1`, port 2237, oraz *Accept UDP requests*.
 - **DX Cluster:** host i swój znak wpisz w *Ustawienia → DX Cluster*. Kliknięcie spotu stroi radio i dobiera tryb.
+- **Radio na serwerze Linux:** zobacz [WSJT-X na PC, radio na serwerze](#wsjt-x-na-pc-radio-na-serwerze).
 
 ## 8. Telefon: TRX Remote
 
@@ -99,7 +106,9 @@ Program sam szuka karty *USB AUDIO CODEC* radia; inną wybierzesz w *Ustawienia 
 1. Na PC: *Ustawienia → Zdalny dostęp* → włącz, zanotuj **PIN**, kliknij *Zezwól w Zaporze Windows*.
 2. W telefonie: zainstaluj APK (Android zapyta o zgodę na instalację z tego źródła), naciśnij **SZUKAJ**, wpisz PIN i naciśnij **POŁĄCZ**.
 
-Wyświetlacz z częstotliwością i waterfallem zostaje u góry, a przyciski przewijają się pod nim. Radio nastroisz, przeciągając częstotliwość, strzałkami, wpisując ją albo dotykając widma RF. Suwak **VOL** (*Odsłuch w telefonie*) ustawia głośność radia w tym telefonie, do 600%, z ogranicznikiem dla silnych sygnałów; niczego nie zmienia w radiu ani na PC. Przytrzymanie **PTT** nadaje, a **HOLD** je zatrzaskuje. Za pierwszym razem aplikacja prosi o zgodę na nadawanie.
+Wyświetlacz z częstotliwością i waterfallem zostaje u góry, a przyciski przewijają się pod nim. Radio nastroisz, przeciągając częstotliwość, strzałkami, wpisując ją albo dotykając widma RF. Suwak **VOL** (*Odsłuch w telefonie*) ustawia głośność radia w tym telefonie, do 300%, z ogranicznikiem dla silnych sygnałów; niczego nie zmienia w radiu ani na PC. Przytrzymanie **PTT** nadaje, a **HOLD** je zatrzaskuje. Za pierwszym razem aplikacja prosi o zgodę na nadawanie.
+
+**REC** nagrywa odbiór na PC lub serwerze. Rozmowa przychodząca wycisza radio i puszcza PTT; po rozmowie odsłuch wraca. Gdy dźwięk przejmie inna aplikacja, dotknij niebieskiego paska.
 
 **Bezpieczeństwo:** telefon musi podać PIN i być w sieci lokalnej. Nie zmieni ustawień programu, menu radia ani pamięci. PTT zwalnia się 1,5 s po utracie łączności, po wyjściu z aplikacji i po przekroczeniu limitu czasu. Nadawanie z telefonu można wyłączyć na PC.
 
@@ -110,8 +119,8 @@ Podłącz radio przez USB do komputera z Linuksem bez monitora, np. Raspberry Pi
 **Wymagania:** Debian 11+, Ubuntu 22.04+ albo Raspberry Pi OS (Bullseye lub nowszy), Python 3.9+, systemd, internet podczas instalacji. Instalator był sprawdzany na Ubuntu 24.04.
 
 ```
-tar xzf TRX-Console-2.4.1-Linux.tar.gz
-cd TRX-Console-2.4.1-Linux/linux
+tar xzf TRX-Console-2.4.2-Linux.tar.gz
+cd TRX-Console-2.4.2-Linux/linux
 sudo ./install.sh
 ```
 
@@ -126,6 +135,15 @@ Instalator pyta o hasło administratora, zakłada usługę, która startuje raze
 ![Panel serwera w programie na Windows](../Screenshots/pc-server-en.png)
 
 Niebieski pasek pokazuje, który serwer obsługujesz, a *Wróć do tego komputera* wraca do radia podłączonego lokalnie. Przycisk **SERWER** u góry łączy z zapisanym serwerem, a program może się z nim łączyć przy każdym uruchomieniu. Hasło nie jest zapisywane: logowanie jest pamiętane do 12 godzin. Jeśli certyfikat serwera się zmieni, program niczego nie wyśle, także hasła, i zapyta ponownie. Opuszczenie panelu zwalnia PTT.
+
+### WSJT-X na PC, radio na serwerze
+
+1. Serwer i program na PC muszą mieć wersję 2.4.2 lub nowszą.
+2. Na PC w *Ustawienia → Serwer Linux* zaznacz *Gdy otwarty jest panel serwera, programy na tym komputerze sterują radiem na serwerze*.
+3. Do dźwięku WSJT-X zainstaluj **dwa różne** wirtualne kable, np. VB-CABLE A i B. Pierwszy wybierz jako *Dźwięk z radia do WSJT-X*, a w WSJT-X jako *Input*. Drugi wybierz w WSJT-X jako *Output*, a tu jako *Dźwięk z WSJT-X do radia*. Do samego logu kable nie są potrzebne.
+4. Otwórz panel serwera. WSJT-X zostaje przy adresie `127.0.0.1:4532`; połączy się ponownie sam albo po kliknięciu *Test CAT*. Niebieski pasek pokazuje, czy programy są połączone.
+
+Po powrocie do panelu tego komputera programy znów sterują radiem lokalnym. Gdy łącze padnie albo PC się zawiesi, serwer puszcza PTT po około 2 sekundach. Zamknięcie panelu kończy przekazywanie po 15 sekundach.
 
 ### Połączenie z przeglądarki
 
@@ -149,7 +167,7 @@ Otwórz `https://ADRES:7843/`. Przeglądarka ostrzeże o nieznanym certyfikacie,
 **Gdy coś nie działa**
 - *Port radia jest zajęty:* często winny jest ModemManager: `sudo systemctl disable --now ModemManager`.
 - *Radio nadaje przez chwilę przy łączeniu:* ustaw *USB SEND* na OFF; Linux przy otwieraniu portu na chwilę włącza linie RTS/DTR.
-- `rigctld` i WSJT-X działają na samym serwerze, nie przez sieć. `rigctld` w programie na Windows zawsze steruje radiem podłączonym do tego komputera.
+- *WSJT-X przestaje odpowiadać po otwarciu lub opuszczeniu panelu serwera:* zmieniło się radio, więc połączenie zostało celowo zamknięte; kliknij *Test CAT*.
 
 ## 10. Obsługiwane radia i ograniczenia
 
@@ -177,4 +195,5 @@ docs/      instrukcje
 
 - **Ustawienia:** `%APPDATA%\TRXConsole` na Windows, `~/.trxconsole` na Linuksie, `/var/lib/trxconsole/.trxconsole` na serwerze.
 - **Aplikacja na Androida:** otwórz `android` w Android Studio albo uruchom `./gradlew assembleDebug`. Samodzielnie zbudowany APK ma Twój klucz, więc najpierw odinstaluj wydaną wersję.
-- **Testy** (bez radia), w katalogu `pc`: `python tests/test_ik.py`, `test_nowy_cat.py`, `test_stary_cat.py`, `test_21.py`, a na Linuksie także `test_server.py` i `test_link.py`.
+- **Testy** (bez radia), w katalogu `pc`: `python tests/test_ik.py`, `test_nowy_cat.py`, `test_stary_cat.py`, `test_21.py`, a na Linuksie także `test_server.py`, `test_link.py` i `test_242.py`. GitHub uruchamia je wszystkie po każdej zmianie.
+- **Program dla Windows:** `pc\build_exe.bat` albo [zadanie](../.github/workflows/windows.yml), które wykonuje GitHub.

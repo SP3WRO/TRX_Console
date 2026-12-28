@@ -17,10 +17,10 @@ say "1/5 Pakiety systemowe…" "1/5 System packages…"
 if command -v apt-get >/dev/null; then
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq || say "   (nie udało się odświeżyć listy pakietów – próbuję dalej)" "   (could not refresh the package list – trying anyway)"
-  apt-get install -y -qq python3 python3-venv python3-pip python3-numpy python3-serial libportaudio2 openssl >/dev/null
+  apt-get install -y -qq python3 python3-venv python3-pip python3-numpy python3-serial libportaudio2 libopus0 openssl >/dev/null
 else
-  say "   Nie ma apt-get. Potrzebne: python3 (3.9+), venv, pip, numpy, pyserial, PortAudio, openssl." \
-      "   No apt-get. Required: python3 (3.9+), venv, pip, numpy, pyserial, PortAudio, openssl."
+  say "   Nie ma apt-get. Potrzebne: python3 (3.9+), venv, pip, numpy, pyserial, PortAudio, Opus, openssl." \
+      "   No apt-get. Required: python3 (3.9+), venv, pip, numpy, pyserial, PortAudio, Opus, openssl."
 fi
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' || die "potrzebny Python 3.9 lub nowszy" "Python 3.9 or newer is required"
 

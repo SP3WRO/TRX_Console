@@ -2,3 +2,4 @@ pyserial>=3.5
 numpy>=1.26
 sounddevice>=0.4.6
 pywebview>=5.0
+PyOgg==0.6.14a1; sys_platform == "win32"

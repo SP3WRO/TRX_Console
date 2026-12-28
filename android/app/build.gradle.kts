@@ -12,8 +12,8 @@ android {
         applicationId = "pl.czysty.trxremote"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "2.4.1"
+        versionCode = 10
+        versionName = "2.4.2"
     }
 
     // Stały klucz testowy w projekcie: APK z każdej kolejnej paczki i z Twojego Android Studio
@@ -49,5 +49,6 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
+    implementation("io.github.jaredmdobson:concentus:1.0.2")      // Opus w czystej Javie (BSD)
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 }

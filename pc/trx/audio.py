@@ -111,6 +111,8 @@ class AudioEngine:
         self.in_name = None
         self.out_name = None
         self.sim_tx = False             # symulator: "nadawane" audio wraca na waterfall
+        self.prefill = 0.06             # tyle dźwięku zbieramy przed startem odtwarzania [s]
+        self.max_queue = 0.6
         self.mic_gain = 1.0             # wzmocnienie mikrofonu telefonu/PC
         self.demo = False               # radio-symulator: "nadawanie" ma sens bez karty
         self.last_cb = 0
@@ -138,8 +140,8 @@ class AudioEngine:
             return False
         if simulate or sd is None:
             self.mode = "sim"
-            self._sim_stop.clear()
-            self.sim_thread = threading.Thread(target=self._sim_loop, daemon=True, name="audio-sim")
+            self._sim_stop = threading.Event()          # własny dla wątku: poprzedni mógł jeszcze nie skończyć
+            self.sim_thread = threading.Thread(target=self._sim_loop, args=(self._sim_stop,), daemon=True, name="audio-sim")
             self.sim_thread.start()
             self.running = True
             msg = "symulator" if simulate else "symulator (brak sounddevice: pip install sounddevice)"
@@ -168,6 +170,30 @@ class AudioEngine:
         self.running = True
         self.on_status({"audio": "on", "audio_info": "RX: %s | TX: %s" % (in_name, out_name or "brak")})
         return True
+
+    def start_pipe(self, in_name, out_name):
+        """Same podane urządzenia (wirtualny kabel do WSJT-X), bez szukania karty radia. Zwraca tekst błędu albo None."""
+        self.stop()
+        if np is None or sd is None:
+            return "Brak numpy - zainstaluj: pip install numpy sounddevice"
+        try:
+            if in_name:
+                self.instream = self._open(sd.InputStream, self._dev(in_name, True), self._in_cb)
+                self.instream.start()
+            if out_name:
+                self.outstream = self._open(sd.OutputStream, self._dev(out_name, False), self._out_cb)
+                self.outstream.start()
+        except Exception as e:
+            self.stop()
+            return "Błąd karty dźwiękowej: %s" % e
+        self.mode, self.running, self.last_cb = "pipe", True, time.time()
+        return None
+
+    def pipe_ok(self):
+        try:
+            return all(s.active for s in (self.instream, self.outstream) if s)
+        except Exception:
+            return False
 
     @staticmethod
     def _open(cls, dev, cb):
@@ -266,8 +292,8 @@ class AudioEngine:
         i = 0
         with self._tx_lock:
             if self._live and self._fill:
-                # mikrofon przez Wi-Fi przychodzi nierówno: zacznij, gdy zbierze się 60 ms
-                if self._tx_samples < 0.06 * RATE_DEV and time.time() - self._last_push < 0.09:
+                # mikrofon przez Wi-Fi przychodzi nierówno: zacznij, gdy zbierze się zapas (prefill)
+                if self._tx_samples < self.prefill * RATE_DEV and time.time() - self._last_push < 0.09:
                     return
                 self._fill = False
             while i < frames and self._tx:
@@ -295,14 +321,14 @@ class AudioEngine:
     def tx_seconds_queued(self):
         return self._tx_samples / RATE_DEV
 
-    def push_tx_pcm12(self, data):
+    def push_tx_pcm12(self, data, gain=None):
         """PCM16 12 kHz (mikrofon klienta) -> kolejka TX 48 kHz."""
         if np is None:
             return
         x = np.frombuffer(data, dtype="<i2").astype(np.float32) / 32768.0
         if len(x) == 0:
             return
-        x = np.clip(x * self.mic_gain, -1.0, 1.0)
+        x = np.clip(x * (self.mic_gain if gain is None else gain), -1.0, 1.0)
         now = time.time()
         if now - self._last_level > 0.2:
             self._last_level = now
@@ -315,7 +341,7 @@ class AudioEngine:
         self._up_zi = buf[-(len(self._up) - 1):]
         self._last_push = now
         self._live = True
-        self._push48(np.clip(y, -1.0, 1.0), max_queue=0.6)
+        self._push48(np.clip(y, -1.0, 1.0), max_queue=self.max_queue)
 
     def _push48(self, y, max_queue=None):
         with self._tx_lock:
@@ -334,13 +360,13 @@ class AudioEngine:
         return len(y) / RATE_DEV
 
     # ---------------------------------------------------------------- symulator
-    def _sim_loop(self):
+    def _sim_loop(self, stop):
         rng = np.random.default_rng()
         t = 0.0
         block = RATE_NET // 50
         phase = {}
         nxt = time.time()
-        while not self._sim_stop.is_set():
+        while not stop.is_set():
             n = np.arange(block) / RATE_NET + t
             y = rng.normal(0, 0.004, block).astype(np.float32)
             # trzy "stacje": CW 700 Hz z kluczowaniem, nośna 1500 Hz, "SSB" 600-2400 Hz

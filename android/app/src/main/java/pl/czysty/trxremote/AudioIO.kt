@@ -29,7 +29,7 @@ class RxGain(rate: Int = 12000) {
         }
     }
 
-    companion object { const val CEIL = 30000f; const val MAX = 6f }
+    companion object { const val CEIL = 30000f; const val MAX = 3f }
 }
 
 /** Odtwarzanie audio RX (PCM16 12 kHz) z buforem na wahania Wi-Fi. */
@@ -38,6 +38,8 @@ class RxPlayer {
     private val q = ArrayBlockingQueue<ShortArray>(64)
     @Volatile var enabled = false
     @Volatile var muted = false          // wyciszenie podczas nadawania (bez sprzężenia)
+    @Volatile var held = false           // głos zabrała rozmowa albo inna aplikacja
+    @Volatile var ducked = false         // chwilowo ciszej, np. pod komunikatem nawigacji
     @Volatile var volume = 1.0f          // 0..RxGain.MAX, tylko w telefonie
     private val rxGain = RxGain(rate)
     private var thread: Thread? = null
@@ -68,6 +70,17 @@ class RxPlayer {
         if (!q.offer(s)) { q.clear(); q.offer(s) }     // za duże opóźnienie - zaczynamy od nowa
     }
 
+    /** Ramka Opus (40 ms) dzielona na paczki po 20 ms, żeby bufor liczył czas tak samo jak przy PCM. */
+    fun push(s: ShortArray) {
+        if (!enabled) return
+        var i = 0
+        while (i < s.size) {
+            val p = s.copyOfRange(i, minOf(i + 240, s.size))
+            if (!q.offer(p)) { q.clear(); q.offer(p) }
+            i += 240
+        }
+    }
+
     private fun loop() {
         val min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val track = AudioTrack.Builder()
@@ -92,11 +105,11 @@ class RxPlayer {
                 }
                 val s = q.poll(100, TimeUnit.MILLISECONDS)
                 if (s == null) { primed = false; continue }
-                if (!enabled || muted) {
+                if (!enabled || muted || held) {
                     track.write(silence, 0, minOf(silence.size, s.size))
                     continue
                 }
-                rxGain.process(s, volume)
+                rxGain.process(s, if (ducked) minOf(volume, 1f) * 0.25f else volume)
                 track.write(s, 0, s.size)
             }
         } catch (_: InterruptedException) {
