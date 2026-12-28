@@ -2,6 +2,7 @@
 import os
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from trx import rigs
 from trx.oldcat import OldCatEngine
@@ -80,12 +81,11 @@ def run(m, p):
     return err
 
 
-for m, p in rigs.PROFILES.items():
-    if p["protocol"] != "old":
-        continue
-    r = run(m, p)
-    bad += len(r)
-    print("%-11s %s" % (m, "OK" if not r else r))
+old = [(m, p) for m, p in rigs.PROFILES.items() if p["protocol"] == "old"]
+with ThreadPoolExecutor(6) as ex:
+    for (m, p), r in zip(old, ex.map(lambda x: run(*x), old)):
+        bad += len(r)
+        print("%-11s %s" % (m, "OK" if not r else r))
 
 # FT-990 ze starszym oprogramowaniem odsyła zawsze 1508 bajtów
 e = OldCatEngine()
