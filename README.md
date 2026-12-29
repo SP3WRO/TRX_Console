@@ -71,7 +71,7 @@ The screenshots were taken with the built-in radio simulator.
 
 | Where | How |
 |---|---|
-| **Windows** | Unpack `TRX-Console-2.4.4-Windows-exe.zip` and run `TRX Console by SP3WRO.exe`. The program is [not signed yet](CODE_SIGNING.md): if SmartScreen stops it, choose *More info → Run anyway*. |
+| **Windows** | Unpack `TRX-Console-2.4.4-Windows-exe.zip` and run `TRX Console by SP3WRO.exe`. The program is not signed: if SmartScreen stops it, choose *More info → Run anyway*. |
 | **Windows, from source** | Install [Python 3.11+](https://www.python.org/downloads/) (tick *Add to PATH*), unpack `TRX-Console-2.4.4-Windows.zip` and run `pc\start.bat`. |
 | **Linux server** | Unpack `TRX-Console-2.4.4-Linux.tar.gz`, then `cd TRX-Console-2.4.4-Linux/linux && sudo ./install.sh`. |
 | **Android 8+** | Install `TRX-Remote-2.4.4.apk`, press **SEARCH** and enter the PIN shown by TRX Console. |
@@ -154,7 +154,7 @@ Zrzuty pochodzą z wbudowanego symulatora radia.
 
 | Gdzie | Jak |
 |---|---|
-| **Windows** | Rozpakuj `TRX-Console-2.4.4-Windows-exe.zip` i uruchom `TRX Console by SP3WRO.exe`. Program [nie jest jeszcze podpisany](CODE_SIGNING.md): jeśli SmartScreen go zatrzyma, wybierz *Więcej informacji → Uruchom mimo to*. |
+| **Windows** | Rozpakuj `TRX-Console-2.4.4-Windows-exe.zip` i uruchom `TRX Console by SP3WRO.exe`. Program nie jest podpisany: jeśli SmartScreen go zatrzyma, wybierz *Więcej informacji → Uruchom mimo to*. |
 | **Windows, ze źródeł** | Zainstaluj [Pythona 3.11+](https://www.python.org/downloads/) (zaznacz *Add to PATH*), rozpakuj `TRX-Console-2.4.4-Windows.zip` i uruchom `pc\start.bat`. |
 | **Serwer Linux** | Rozpakuj `TRX-Console-2.4.4-Linux.tar.gz`, potem `cd TRX-Console-2.4.4-Linux/linux && sudo ./install.sh`. |
 | **Android 8+** | Zainstaluj `TRX-Remote-2.4.4.apk`, naciśnij **SZUKAJ** i wpisz PIN z TRX Console. |
@@ -175,11 +175,11 @@ Masz takie radio? [Wypełnij krótkie zgłoszenie](../../issues/new/choose): to 
 
 ---
 
-## Code signing policy
+## Privacy / Prywatność
 
-See [CODE_SIGNING.md](CODE_SIGNING.md) for signing, roles, privacy and uninstalling. Third-party licenses: [THIRD-PARTY.md](THIRD-PARTY.md).
+Privacy and uninstalling: [PRIVACY.md](PRIVACY.md). Third-party licenses: [THIRD-PARTY.md](THIRD-PARTY.md).
 
-Podpisywanie programu, prywatność i odinstalowanie: [CODE_SIGNING.md](CODE_SIGNING.md).
+Prywatność i odinstalowanie: [PRIVACY.md](PRIVACY.md).
 
 ## Credits / Podziękowania
 

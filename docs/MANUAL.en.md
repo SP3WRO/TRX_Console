@@ -16,7 +16,7 @@
 
 ## 1. Windows: installation
 
-Unpack `TRX-Console-2.4.4-Windows-exe.zip` and run `TRX Console by SP3WRO.exe`; Python is not needed. The program is [not signed yet](../CODE_SIGNING.md), so SmartScreen may stop it the first time: *More info → Run anyway*.
+Unpack `TRX-Console-2.4.4-Windows-exe.zip` and run `TRX Console by SP3WRO.exe`; Python is not needed. The program is not signed, so SmartScreen may stop it the first time: *More info → Run anyway*.
 
 To run it from source instead:
 

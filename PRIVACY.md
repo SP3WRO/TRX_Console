@@ -1,19 +1,4 @@
-# Code signing policy
-
-**Status:** the project is preparing an application to the SignPath Foundation. Until it is accepted, the Windows program is **not signed**, and Windows SmartScreen may show "Windows protected your PC". Releases up to and including 2.4.2 are unsigned.
-
-After acceptance: *Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).* The publisher shown by Windows will then be "SignPath Foundation".
-
-- **What is signed:** only `TRX Console by SP3WRO.exe`, built by [GitHub Actions](.github/workflows/windows.yml) from the source code in this repository.
-- **Every signature is approved by hand** by the approver below.
-
-| Role | Person |
-|---|---|
-| Author (committer) | [SP3WRO](https://github.com/SP3WRO) |
-| Reviewer of outside contributions | [SP3WRO](https://github.com/SP3WRO) |
-| Approver | [SP3WRO](https://github.com/SP3WRO) |
-
-## Privacy
+# Privacy and uninstalling
 
 TRX Console and TRX Remote have no accounts, advertising, analytics or telemetry. The author receives no data. The program connects to other networked systems only for these functions:
 
@@ -35,8 +20,6 @@ As with any internet connection, these services see your IP address: see the pri
 ---
 
 # Po polsku
-
-**Stan:** projekt przygotowuje wniosek do SignPath Foundation, która bezpłatnie podpisuje programy open source. Do czasu przyjęcia program dla Windows **nie jest podpisany**, a SmartScreen może pokazać okno „System Windows ochronił ten komputer”. Po przyjęciu wydawcą widocznym w Windows będzie „SignPath Foundation”, a każde podpisanie zatwierdzi ręcznie autor, SP3WRO.
 
 **Prywatność:** bez kont, reklam, statystyk i telemetrii; autor nie dostaje żadnych danych. Program łączy się z GitHubem (raz dziennie, tylko numer najnowszej wersji), z przemienniki.net (lista co 7 dni), z wybranym przez Ciebie DX Clusterem oraz z Twoim telefonem lub serwerem w sieci lokalnej. Każde z tych połączeń można wyłączyć w Ustawieniach.
 
